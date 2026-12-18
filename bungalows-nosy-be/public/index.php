@@ -53,8 +53,43 @@ function jourDuFormulaire(): string
 Flight::route('GET /', fn () => page());
 
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
+
 //   POST /devis          calcule et affiche le devis, ou les refus
+Flight::route('POST /devis', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $resultat = GestionReservations::devis(Base::ouvrir(), $saisie, $jour);
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => $resultat,
+    ]);
+});
+
 //   POST /reserver       enregistre la réservation
+Flight::route('POST /reserver', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $resultat = GestionReservations::reserver(Base::ouvrir(), $saisie, $jour);
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => $resultat,
+        'message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée.'],
+    ]);
+});
+
 //   POST /annuler/@id    annule une réservation
+Flight::route('POST /annuler/@id', function (int $id): void {
+    $jour = jourDuFormulaire();
+    GestionReservations::annuler(Base::ouvrir(), $id, $jour);
+
+    page([
+        'jour' => $jour,
+        'message' => ['type' => 'ok', 'texte' => 'Réservation annulée.'],
+    ]);
+});
 
 Flight::start();
