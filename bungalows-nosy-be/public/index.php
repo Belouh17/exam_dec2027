@@ -57,6 +57,69 @@ Flight::route('GET /', fn () => page());
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
 
+Flight::route('POST /devis', function () {
+    $demande = demande();
+    $db = Base::ouvrir();
+    $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = :id');
+    $stmt->execute(['id' => $demande['id_bungalow']]);
+    $bungalow = $stmt->fetch();
+
+    if (!$bungalow) {
+        page(['message' => ['type' => 'erreur', 'texte' => 'Bungalow non trouvé.']]);
+        return;
+    }
+
+    // Simuler le calcul du devis
+    $prix_nuit = (float) $bungalow['prix'];
+    $date_arrivee = new DateTime($demande['arrivee']);
+    $date_depart = new DateTime($demande['depart']);
+    $nb_nuits = $date_depart->diff($date_arrivee)->days;
+
+    if ($nb_nuits <= 0) {
+        page(['message' => ['type' => 'erreur', 'texte' => 'La date de départ doit être après la date d\'arrivée.']]);
+        return;
+    }
+
+    $total = $prix_nuit * $nb_nuits;
+
+    page(['resultat' => [
+        'erreurs' => [],
+        'lignes' => [
+            ['Bungalow', $bungalow['nom']],
+            ['Arrivée', $demande['arrivee']],
+            ['Départ', $demande['depart']],
+            ['Nuits', (string) $nb_nuits],
+            ['Prix par nuit', (string) $prix_nuit],
+            ['Total', (string) $total],
+        ],
+        'detail' => [],
+        'reservable' => true,
+    ]]);
+});
+
+Flight::route('POST /reserver', function () {
+    $demande = demande();
+    if (empty($demande['nom_client']) || empty($demande['email'])) {
+        page(['message' => ['type' => 'erreur', 'texte' => 'Veuillez remplir tous les champs obligatoires.']]);
+        return;
+    }
+
+    // Enregistrer la réservation
+    $db = Base::ouvrir();
+    $stmt = $db->prepare('INSERT INTO reservation (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants) VALUES (:id_bungalow, :nom_client, :email, :arrivee, :depart, :adultes, :enfants)');
+    $stmt->execute([
+        'id_bungalow' => (int)$demande['id_bungalow'],
+        'nom_client' => (string)$demande['nom_client'],
+        'email' => (string)$demande['email'],
+        'arrivee' => (string)$demande['arrivee'],
+        'depart' => (string)$demande['depart'],
+        'adultes' => (int)$demande['adultes'],
+        'enfants' => (int)$demande['enfants'],
+    ]);
+
+    page(['message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée.']]);
+});
+
 Flight::route('POST /annuler/@id', function ($id) {
     $db = Base::ouvrir();
     $stmt = $db->prepare('DELETE FROM reservation WHERE id = :id');
