@@ -28,11 +28,13 @@ de la supprimer pour réinitialiser les données locales.
 - `src/Base.php` et `src/Dates.php` : accès SQLite et outils de dates.
 - `src/ValidationDemande.php` : validations R1/R3/R4 et disponibilité R2.
 - `src/Tarification.php` : prix R5/R6, minimum R7 et devis R8 à R12.
+- `src/GestionReservations.php` : orchestration des devis et réservations ; elle réutilise les classes de validation et de tarification.
 - `src/Annulation.php` : calcul de la pénalité et du remboursement.
 - `app/views/accueil.php` : formulaire, résultat et liste des réservations.
 
 ## Vérification de concurrence
 
+Lancer `php tests/GestionReservationsTest.php
 Lancer `php concurrence.php` pour comparer deux connexions sans verrou puis
 avec `BEGIN IMMEDIATE`. Le script initialise des bases SQLite temporaires et
 les supprime ensuite ; il ne touche pas à `data/bungalows.sqlite`.

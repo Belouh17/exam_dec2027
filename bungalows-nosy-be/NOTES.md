@@ -20,7 +20,8 @@
 | `ValidationDemande` (`src/ValidationDemande.php`) | Vérifie R1, R3 et R4 ; détecte les chevauchements de réservations confirmées et les fermetures (R2). |
 | `Tarification` (`src/Tarification.php`) | Calcule les coefficients saison/week-end et le minimum de nuits (R5-R7), puis remises, taxe et acompte (R8-R12). |
 | `Annulation` (`src/Annulation.php`) | Calcule la pénalité et le remboursement selon le délai et la saison d'arrivée (R13-R14). |
-| `public/index.php` | Orchestre les routes `/devis`, `/reserver` et `/annuler/@id` ; la réservation est contrôlée et insérée dans une transaction `BEGIN IMMEDIATE`. |
+| `GestionReservations` (`src/GestionReservations.php`) | Orchestre devis et réservation en réutilisant `ValidationDemande` et `Tarification` ; R15 protège vérification et insertion par `BEGIN IMMEDIATE`. |
+| `public/index.php` | Relie les services aux routes `/devis`, `/reserver` et `/annuler/@id`. |
 | `concurrence.php` | Compare deux connexions SQLite avec et sans verrou sur des bases temporaires isolées. |
 
 ## Cas limites repérés (au moins 5)
@@ -102,9 +103,8 @@ est déterminée par la nuit d'arrivée.
 
 ## État de cette livraison documentaire
 
-Les journaux individuels sont des brouillons basés sur l'historique local. Les
-commits visibles portent l'auteur Git `Belouh17` ; ils ne prouvent pas à eux
-seuls quel étudiant a réalisé chaque tâche. Chaque personne doit confirmer ses
-entrées, compléter les relectures et son bilan IA, vérifier les étiquettes
-poussées et cocher ses déclarations seulement après vérification. Les captures
-d'écran de devis, refus, réservation et annulation restent à fournir.
+Les journaux individuels résument les commits des branches réunies. Chaque
+personne doit confirmer ses entrées, compléter les relectures et son bilan IA,
+vérifier les étiquettes poussées et cocher ses déclarations seulement après
+vérification. Les captures d'écran de devis, refus, réservation et annulation
+restent à fournir.

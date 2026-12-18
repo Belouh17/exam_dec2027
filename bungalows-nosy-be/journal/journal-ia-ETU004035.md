@@ -4,22 +4,15 @@
 **Numéro étudiant :** ETU004035
 **Binôme avec :** RAKOTONIRINA Tokiniaina Fabrice (ETU003991)
 
-> **Brouillon à valider par l'étudiant.** Ce relevé résume les échanges connus
-> dans cette conversation. Confirmez qu'ils correspondent à votre usage
-> personnel, complétez les heures et vos modifications, puis vérifiez les
-> déclarations avant livraison. Le modèle utilisé par l'assistant n'est pas
-> exposé dans les éléments disponibles.
+> Ce brouillon décrit la session de réalisation des tâches R2, R8-R12 et R15.
+> Ajoutez les usages antérieurs qui ont influencé le projet et complétez le
+> bilan personnel avant de cocher les déclarations.
 
 ## Journal
 
 | N° | Heure | Outil et modèle | Demande (résumé en une phrase) | Réponse : gardée, modifiée ou rejetée | Vos modifications | Vérification faite (jeu d'essai, relecture) | Hash du commit |
 |---|---|---|---|---|---|---|---|
-| 1 | 18/12/2026, heure à confirmer | Copilot SDK dans VS Code, modèle non communiqué | Signaler l'erreur HTTP 500 de `/devis`. | Correction appliquée : la route utilise le nom réel de la colonne `prix_base`. | Modifications manuelles de l'étudiant à préciser. | POST valide retournant HTTP 200 avec un devis ; vérifier le test dans l'environnement de livraison. | `e8cd4bd` |
-| 2 | 18/12/2026, heure à confirmer | Copilot SDK dans VS Code, modèle non communiqué | Faire puis vérifier R1, R3 et R4. | Réponse corrigée après demande de vérification des règles. | Détails personnels à préciser. | Dates invalides/ordonnées, capacité et limite de 30 nuits testées. | `e8cd4bd` |
-| 3 | 18/12/2026, heure à confirmer | Copilot SDK dans VS Code, modèle non communiqué | Implémenter R5, R6 et R7. | Réponse intégrée au calcul des nuits et vérifiée sur les limites. | Détails personnels à préciser. | Coefficients saison/week-end, arrondi et minimum de nuits testés. | `1610a3a`, `97cc55b`, `2444029` |
-| 4 | 18/12/2026, heure à confirmer | Copilot SDK dans VS Code, modèle non communiqué | Créer la route d'annulation R13 et vérifier R14. | Réponse intégrée ; seuils haute saison ajoutés. | Détails personnels à préciser. | Réservation inconnue/déjà annulée et seuils 28/14/4 jours vérifiés. | `004ec83`, `a24d405` |
-| 5 | 18/12/2026, heure à confirmer | Copilot SDK dans VS Code, modèle non communiqué | Compléter la disponibilité, le devis R8–R12 et le flux de réservation transactionnel. | Réponse intégrée aux routes ; devis recalculé avant insertion. | Détails personnels à préciser. | Exemples de devis, persistance des montants et refus de doublon vérifiés. | `e8cd4bd` |
-| 6 | À compléter | Copilot SDK dans VS Code, modèle non communiqué | Compléter le README, NOTES et les journaux selon les livrables du TP ; sécuriser le script de concurrence. | Brouillon documentaire et correction locale préparés. | À confirmer par l'étudiant ; ces modifications locales n'ont pas encore de hash de commit. | `php -l concurrence.php` et `php concurrence.php` exécutés ; bases temporaires utilisées. | À compléter après commit |
+| 1 | 18/12/2026, 16h24–16h39 | Copilot SDK dans VS Code, modèle non communiqué | Terminer les tâches B R2, R8-R12 et R15 avec un commit par tâche, en intégrant d'abord la dépendance tarifaire de `dev`. | Implémentation gardée après tests ; le choix d'intégration a été précisé avant les changements. | L'étudiant a choisi l'intégration depuis `dev` ; autres modifications manuelles éventuelles à préciser. | `php tests/GestionReservationsTest.php`, `php concurrence.php`, et `php -l` sur les fichiers PHP modifiés. | `c571365`, `ed61ea8`, `e29794c`, `6c1ede9`, `e28927c`, `86deca9`, `2213190`, `084f1eb`, `c263aee`, `134292d`, `b2a048e`, `3dbae4e`, `54c60a2` |
 
 ## Bilan personnel (trois à cinq lignes)
 

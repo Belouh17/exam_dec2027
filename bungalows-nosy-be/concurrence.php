@@ -3,51 +3,13 @@ declare(strict_types=1);
 
 require __DIR__ . '/vendor/autoload.php';
 
-final class Demande
-{
-    public static function conflit(PDO $db, int $idBungalow, string $arrivee, string $depart): bool
-    {
-        $stmt = $db->prepare(
-            "SELECT COUNT(*)
-             FROM reservation
-             WHERE id_bungalow = :id_bungalow
-               AND statut = 'CONFIRMEE'
-               AND arrivee < :depart
-               AND depart > :arrivee"
-        );
-        $stmt->execute([
-            'id_bungalow' => $idBungalow,
-            'depart' => $depart,
-            'arrivee' => $arrivee,
-        ]);
+use Bungalows\GestionReservations;
 
-        return (int) $stmt->fetchColumn() > 0;
-    }
-
-    public static function inserer(PDO $db, int $idBungalow, string $arrivee, string $depart): int
-    {
-        $stmt = $db->prepare(
-            "INSERT INTO reservation
-                (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants,
-                 net, taxe, verse, cree_le)
-             VALUES
-                (:id_bungalow, 'Test concurrence', 'test@exemple.mg',
-                 :arrivee, :depart, 2, 0, 360000, 8000, 108000, '2026-12-18')"
-        );
-        $stmt->execute([
-            'id_bungalow' => $idBungalow,
-            'arrivee' => $arrivee,
-            'depart' => $depart,
-        ]);
-
-        return (int) $db->lastInsertId();
-    }
-}
-
-function ouvrirConnexion(string $chemin): PDO
+function ouvrirConnexionTemporaire(string $chemin): PDO
 {
     $db = new PDO('sqlite:' . $chemin);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->setAttribute(PDO::ATTR_TIMEOUT, 1);
     $db->exec('PRAGMA foreign_keys = ON');
     return $db;
@@ -61,7 +23,7 @@ function creerBaseTemporaire(): string
     }
 
     try {
-        $db = ouvrirConnexion($chemin);
+        $db = ouvrirConnexionTemporaire($chemin);
         $schema = file_get_contents(__DIR__ . '/schema.sql');
         $seed = file_get_contents(__DIR__ . '/seed.sql');
         if ($schema === false || $seed === false) {
@@ -81,6 +43,28 @@ function creerBaseTemporaire(): string
     return $chemin;
 }
 
+function insererSansProtection(PDO $db, array $demande): void
+{
+    $stmt = $db->prepare(
+        'INSERT INTO reservation
+            (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants,
+             net, taxe, verse, cree_le)
+         VALUES
+            (:id_bungalow, :nom_client, :email, :arrivee, :depart, :adultes, :enfants,
+             360000, 12000, 108000, :cree_le)'
+    );
+    $stmt->execute([
+        'id_bungalow' => $demande['id_bungalow'],
+        'nom_client' => $demande['nom_client'],
+        'email' => $demande['email'],
+        'arrivee' => $demande['arrivee'],
+        'depart' => $demande['depart'],
+        'adultes' => $demande['adultes'],
+        'enfants' => $demande['enfants'],
+        'cree_le' => $demande['jour'],
+    ]);
+}
+
 function supprimerBaseTemporaire(string $chemin): void
 {
     if (file_exists($chemin) && !unlink($chemin)) {
@@ -88,74 +72,87 @@ function supprimerBaseTemporaire(string $chemin): void
     }
 }
 
-$arrivee = '2027-04-10';
-$depart = '2027-04-13';
-$base = creerBaseTemporaire();
+$demande = [
+    'id_bungalow' => 1,
+    'nom_client' => 'Test concurrence',
+    'email' => 'concurrence@exemple.mg',
+    'arrivee' => '2027-04-10',
+    'depart' => '2027-04-13',
+    'adultes' => 2,
+    'enfants' => 0,
+    'jour' => '2026-12-18',
+];
 
+$baseSansVerrou = creerBaseTemporaire();
 try {
-    echo "A) Sans verrou\n";
-    $premiere = ouvrirConnexion($base);
-    $seconde = ouvrirConnexion($base);
+    echo "A) Vérification et insertion sans verrou\n";
+    $premiere = ouvrirConnexionTemporaire($baseSansVerrou);
+    $seconde = ouvrirConnexionTemporaire($baseSansVerrou);
+    $gestionPremiere = new GestionReservations($premiere);
+    $gestionSeconde = new GestionReservations($seconde);
 
-    $estLibrePremiere = !Demande::conflit($premiere, 1, $arrivee, $depart);
-    $estLibreSeconde = !Demande::conflit($seconde, 1, $arrivee, $depart);
-    $idPremiere = $estLibrePremiere ? Demande::inserer($premiere, 1, $arrivee, $depart) : 0;
-    $idSeconde = $estLibreSeconde ? Demande::inserer($seconde, 1, $arrivee, $depart) : 0;
+    $libreA = $gestionPremiere->estDisponible(1, $demande['arrivee'], $demande['depart']);
+    $libreB = $gestionSeconde->estDisponible(1, $demande['arrivee'], $demande['depart']);
+    if (!$libreA || !$libreB) {
+        throw new RuntimeException('Le scénario sans verrou doit commencer avec un bungalow libre.');
+    }
 
-    echo 'Premier client : ' . ($idPremiere > 0 ? "réservation {$idPremiere}" : 'refus') . "\n";
-    echo 'Second client : ' . ($idSeconde > 0 ? "réservation {$idSeconde}" : 'refus') . "\n";
-
-    unset($premiere, $seconde);
+    insererSansProtection($premiere, $demande);
+    insererSansProtection($seconde, $demande);
+    $nombre = (int) $premiere->query(
+        "SELECT COUNT(*) FROM reservation
+         WHERE id_bungalow = 1 AND arrivee = '2027-04-10' AND depart = '2027-04-13'"
+    )->fetchColumn();
+    if ($nombre !== 2) {
+        throw new RuntimeException('Le scénario sans verrou devait produire deux réservations.');
+    }
+    echo "Deux vérifications libres ont abouti à {$nombre} réservations.\n";
+    unset($premiere, $seconde, $gestionPremiere, $gestionSeconde);
 } finally {
-    supprimerBaseTemporaire($base);
+    supprimerBaseTemporaire($baseSansVerrou);
 }
 
-$base = creerBaseTemporaire();
+$baseAvecVerrou = creerBaseTemporaire();
 try {
-    echo "\nB) Avec BEGIN IMMEDIATE\n";
-    $premiere = ouvrirConnexion($base);
-    $seconde = ouvrirConnexion($base);
+    echo "\nB) Réservation protégée par BEGIN IMMEDIATE\n";
+    $premiere = ouvrirConnexionTemporaire($baseAvecVerrou);
+    $seconde = ouvrirConnexionTemporaire($baseAvecVerrou);
+    $gestionPremiere = new GestionReservations($premiere);
+    $gestionSeconde = new GestionReservations($seconde);
 
     $premiere->exec('BEGIN IMMEDIATE');
+    $transactionDemarree = true;
     try {
-        if (Demande::conflit($premiere, 1, '2027-05-10', '2027-05-13')) {
-            echo "Premier client refusé : bungalow occupé\n";
-            $premiere->exec('ROLLBACK');
-        } else {
-            $idPremiere = Demande::inserer($premiere, 1, '2027-05-10', '2027-05-13');
-            echo "Premier client réservé : réservation {$idPremiere}\n";
-
-            try {
-                $seconde->exec('BEGIN IMMEDIATE');
-                if (Demande::conflit($seconde, 1, '2027-05-10', '2027-05-13')) {
-                    echo "Second client refusé : bungalow occupé\n";
-                } else {
-                    $idSeconde = Demande::inserer($seconde, 1, '2027-05-10', '2027-05-13');
-                    echo "Second client réservé : réservation {$idSeconde}\n";
-                }
-                $seconde->exec('ROLLBACK');
-            } catch (PDOException $erreur) {
-                if ($seconde->inTransaction()) {
-                    $seconde->rollBack();
-                }
-                if (!in_array((int) ($erreur->errorInfo[1] ?? 0), [5, 6], true)) {
-                    throw $erreur;
-                }
-                echo "Second client refusé : verrou SQLite actif\n";
-            }
+        $devisPremiere = $gestionPremiere->devis($demande, $demande['jour']);
+        if ($devisPremiere['erreurs'] !== []) {
+            throw new RuntimeException('La première demande aurait dû être disponible.');
         }
+        insererSansProtection($premiere, $demande);
 
-        if ($premiere->inTransaction()) {
-            $premiere->exec('COMMIT');
+        $resultatBloque = $gestionSeconde->reserver($demande, $demande['jour']);
+        if ($resultatBloque['erreurs'] === []) {
+            throw new RuntimeException('La seconde connexion aurait dû être refusée par le verrou SQLite.');
         }
+        echo "La seconde demande est refusée pendant la transaction de la première : "
+            . implode('; ', $resultatBloque['erreurs']) . "\n";
+
+        $premiere->exec('COMMIT');
+        $transactionDemarree = false;
     } catch (Throwable $erreur) {
-        if ($premiere->inTransaction()) {
-            $premiere->rollBack();
+        if ($transactionDemarree) {
+            $premiere->exec('ROLLBACK');
         }
         throw $erreur;
-    } finally {
-        unset($premiere, $seconde);
     }
+
+    $resultatSeconde = $gestionSeconde->reserver($demande, $demande['jour']);
+    if ($resultatSeconde['erreurs'] === []) {
+        throw new RuntimeException('La seconde réservation aurait dû être refusée après le COMMIT.');
+    }
+    echo "Après le COMMIT, la seconde tentative est refusée : "
+        . implode('; ', $resultatSeconde['erreurs']) . "\n";
+
+    unset($premiere, $seconde, $gestionPremiere, $gestionSeconde);
 } finally {
-    supprimerBaseTemporaire($base);
+    supprimerBaseTemporaire($baseAvecVerrou);
 }

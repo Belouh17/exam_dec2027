@@ -4,25 +4,22 @@
 **Numéro étudiant :** ETU004035
 **Binôme avec :** RAKOTONIRINA Tokiniaina Fabrice (ETU003991)
 
-> **Brouillon à valider par l'étudiant.** Les tâches ci-dessous suivent la
-> répartition prévue dans `NOTES.md` et les commits locaux. L'historique Git
-> attribue ces commits à `Belouh17`, pas nominativement à l'étudiant ; confirmer
-> que chaque entrée correspond à son travail avant de déposer ce journal.
-
 ## Journal
 
 | N° | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
 |---|---|---|---|---|---|---|
-| 1 | 18/12/2026 15h11 | 1 | R2 : disponibilité, chevauchements et fermetures. | `e8cd4bd` | Séjours adjacents acceptés ; chevauchement et fermeture refusés. | Attribution individuelle à confirmer. |
-| 2 | 18/12/2026 15h11 | 2 | R8–R10 : remise longue durée et fidélité non cumulables. | `e8cd4bd` | Exemples de devis avec remise longue durée et fidélité. | Attribution individuelle à confirmer. |
-| 3 | 18/12/2026 15h11 | 2 | R11–R12 : taxe de séjour et acompte. | `e8cd4bd` | Taxe plafonnée à 7 nuits ; acompte selon le délai d'arrivée. | Attribution individuelle à confirmer. |
-| 4 | 18/12/2026 15h11 | 3 | Réservation : recalcul du devis et insertion dans une transaction. | `e8cd4bd` | Réservation enregistrée ; doublon refusé ; nouvelle réservation après annulation logique. | Attribution individuelle à confirmer. |
-| 5 | 18/12/2026 15h33 | 3 | Première preuve de concurrence et réponses aux questions du TP. | `fd12ec2` | Le commit contient le script de démonstration ; la version actuelle corrigée est une modification locale distincte. | Attribution individuelle à confirmer. |
-| 6 | À compléter | 3 | Sécurisation de `concurrence.php` avec bases temporaires. | À compléter après commit | `php -l concurrence.php` et `php concurrence.php` : deux insertions sans verrou, seconde refusée avec verrou. | Modification locale ; auteur et hash à confirmer. |
+| 1 | 18/12/2026 15h21 | 1 | R2 : disponibilité, chevauchements et fermetures. | `c571365` | Séjours adjacents, chevauchement, fermeture et réouverture. | Commit Manoina. |
+| 2 | 18/12/2026 16h28 | 2 | Prérequis intégré depuis `dev` : calcul tarifaire R5-R7. | `e28927c` | Bornes de saison, vendredi, arrondi et minimum de nuits. | Dépendance nécessaire au calcul des remises et du sous-total. |
+| 3 | 18/12/2026 15h36 / 16h28 | 2 | R8 : remise longue durée. | `ed61ea8`, `86deca9` | 7 nuits : 10 % ; 14 nuits : 15 %. | Logique puis intégration au devis. |
+| 4 | 18/12/2026 15h46 / 16h29 | 2 | R9 : remise de fidélité et exclusion en haute saison. | `e29794c`, `2213190` | 2 et 5 séjours terminés ; courriel normalisé ; nuit haute saison. | Logique puis intégration au devis. |
+| 5 | 18/12/2026 15h51 / 16h30 | 2 | R10 : non-cumul et arrondi de la remise. | `6c1ede9`, `084f1eb` | Remise longue durée prioritaire ; 18,5 Ar arrondis à 19 Ar. | Logique puis intégration au devis. |
+| 6 | 18/12/2026 16h30 | 2 | R11 : taxe par adulte, plafonnée à sept nuits. | `c263aee` | 14 nuits, 2 adultes : 28 000 Ar. | La taxe s'ajoute après la remise. |
+| 7 | 18/12/2026 16h31 / 16h39 | 2 | R12 : acompte sur le net, arrondi et échéance de sept jours. | `134292d`, `54c60a2` | Arrivée dans moins de 7 jours : net entier ; exactement 7 jours : 30 % ; petit net plafonné. | 30 % arrondis au millier supérieur sinon. |
+| 8 | 18/12/2026 16h33–16h39 | 3 | R15 : réservation recalculée et enregistrée dans `BEGIN IMMEDIATE`. | `b2a048e`, `3dbae4e`, `54c60a2` | Doublon refusé ; concurrence reproduite sur base temporaire ; exception d'insertion suivie d'un rollback. | Logique transactionnelle, refus clair si verrou occupé et tests de rollback. |
 
 ## Relectures croisées
 
-À compléter par l'étudiant après avoir réellement relu le code de son binôme.
+À compléter après relecture effective du code de la personne A.
 
 | Niveau | Hash relu | Remarque faite à l'autre | Suite donnée (hash) |
 |---|---|---|---|
@@ -30,13 +27,12 @@
 | 2 | À compléter | À compléter | À compléter |
 | 3 | À compléter | À compléter | À compléter |
 
-## Étiquettes de fin de niveau
+## Étiquettes de fin de niveau posées par moi
 
-Les deux premières étiquettes existent localement ; vérifier qui les a posées et
-si elles ont été poussées. `niveau-3` n'a pas été trouvé dans l'historique local.
+À compléter après vérification des étiquettes réellement créées et poussées.
 
-| Niveau | Étiquette Git | Hash cible local |
+| Niveau | Étiquette Git | Hash |
 |---|---|---|
-| 1 | `niveau-1` | `13d8288` |
-| 2 | `niveau-2` | `25907a0` |
-| 3 | `niveau-3` | À créer/confirmer |
+| 1 | À compléter | À compléter |
+| 2 | À compléter | À compléter |
+| 3 | À compléter | À compléter |
