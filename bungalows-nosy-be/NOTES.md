@@ -1,7 +1,7 @@
 # Notes du binôme
 
-**Binôme :** Prénom NOM (A) et Prénom NOM (B)
-**Groupe / classe :**
+**Binôme :** RAKOTONIRINA Tokiniaina Fabrice et ANDRIAMALALA Antsa Manoina
+**Groupe / classe :** P18A
 
 ## Répartition du travail
 

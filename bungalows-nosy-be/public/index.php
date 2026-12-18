@@ -57,4 +57,11 @@ Flight::route('GET /', fn () => page());
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
 
+Flight::route('POST /annuler/@id', function ($id) {
+    $db = Base::ouvrir();
+    $stmt = $db->prepare('DELETE FROM reservation WHERE id = :id');
+    $stmt->execute(['id' => (int)$id]);
+    page(['message' => ['type' => 'ok', 'texte' => 'Réservation annulée.']]);
+});
+
 Flight::start();
