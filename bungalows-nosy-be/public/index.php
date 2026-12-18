@@ -188,7 +188,8 @@ Flight::route('POST /annuler/@id', function ($id) {
     $calcul = Annulation::calculer(
         (int) $reservation['net'],
         (int) $reservation['verse'],
-        Dates::ecartJours($jour, $reservation['arrivee'])
+        Dates::ecartJours($jour, $reservation['arrivee']),
+        Tarification::coefficientSaison($reservation['arrivee']) === 150
     );
     $stmt = $db->prepare(
         "UPDATE reservation
