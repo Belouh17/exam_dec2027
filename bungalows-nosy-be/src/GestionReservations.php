@@ -107,7 +107,51 @@ class GestionReservations
 
     public function reserver(array $saisie, string $jour): array
     {
-        return $this->resultat(['La réservation n’est pas encore implémentée.']);
+        $transactionDemarree = false;
+        try {
+            $this->db->exec('BEGIN IMMEDIATE');
+            $transactionDemarree = true;
+
+            $devis = $this->devis($saisie, $jour);
+            if ($devis['erreurs'] !== [] || empty($devis['reservable'])) {
+                $this->db->exec('ROLLBACK');
+                $transactionDemarree = false;
+                return $devis;
+            }
+
+            $stmt = $this->db->prepare(
+                'INSERT INTO reservation
+                    (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants,
+                     net, taxe, verse, cree_le)
+                 VALUES
+                    (:id_bungalow, :nom_client, :email, :arrivee, :depart, :adultes, :enfants,
+                     :net, :taxe, :verse, :cree_le)'
+            );
+            $stmt->execute([
+                'id_bungalow' => (int) $saisie['id_bungalow'],
+                'nom_client' => trim((string) ($saisie['nom_client'] ?? '')),
+                'email' => trim((string) ($saisie['email'] ?? '')),
+                'arrivee' => (string) $saisie['arrivee'],
+                'depart' => (string) $saisie['depart'],
+                'adultes' => (int) ($saisie['adultes'] ?? 0),
+                'enfants' => (int) ($saisie['enfants'] ?? 0),
+                'net' => $devis['net'],
+                'taxe' => $devis['taxe'],
+                'verse' => $devis['acompte'],
+                'cree_le' => $jour,
+            ]);
+
+            $devis['id_reservation'] = (int) $this->db->lastInsertId();
+            $devis['reservable'] = false;
+            $this->db->exec('COMMIT');
+            $transactionDemarree = false;
+            return $devis;
+        } catch (\Throwable $erreur) {
+            if ($transactionDemarree) {
+                $this->db->exec('ROLLBACK');
+            }
+            throw $erreur;
+        }
     }
 
     public function annuler(int $id, string $jour): array

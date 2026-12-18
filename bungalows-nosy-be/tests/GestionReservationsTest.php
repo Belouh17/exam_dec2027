@@ -171,3 +171,35 @@ verifier(
     $devisArrondi['acompte'] === $devisArrondi['net'],
     'R12 plafonne l’acompte arrondi au net lorsque celui-ci est inférieur à 1 000 Ar'
 );
+
+$saisieReservation = [
+    'id_bungalow' => 1,
+    'nom_client' => 'Client Test',
+    'email' => 'client-test@exemple.mg',
+    'arrivee' => '2027-04-10',
+    'depart' => '2027-04-13',
+    'adultes' => 2,
+    'enfants' => 0,
+];
+$reservation = $gestion->reserver($saisieReservation, '2026-12-18');
+verifier(
+    $reservation['erreurs'] === []
+        && $reservation['id_reservation'] > 0
+        && $reservation['reservable'] === false,
+    'R15 enregistre la réservation dans une transaction'
+);
+$ligneReservation = $db->query(
+    "SELECT net, taxe, verse FROM reservation WHERE id = " . (int) $reservation['id_reservation']
+)->fetch();
+verifier(
+    $ligneReservation['net'] === $reservation['net']
+        && $ligneReservation['taxe'] === $reservation['taxe']
+        && $ligneReservation['verse'] === $reservation['acompte'],
+    'La réservation conserve le net, la taxe et l’acompte recalculés'
+);
+$doublon = $gestion->reserver($saisieReservation, '2026-12-18');
+verifier(
+    $doublon['erreurs'] !== []
+        && (int) $db->query('SELECT COUNT(*) FROM reservation WHERE id_bungalow = 1 AND arrivee = "2027-04-10"')->fetchColumn() === 1,
+    'R15 refuse une seconde réservation du même séjour'
+);

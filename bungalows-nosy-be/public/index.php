@@ -81,7 +81,14 @@ Flight::route('POST /reserver', function (): void {
         'jour' => $jour,
         'resultat' => $resultat,
         'message' => $resultat['erreurs'] === []
-            ? ['type' => 'ok', 'texte' => 'Réservation enregistrée.']
+            ? [
+                'type' => 'ok',
+                'texte' => sprintf(
+                    'Réservation n° %d enregistrée. Acompte versé : %s Ar.',
+                    $resultat['id_reservation'],
+                    number_format($resultat['acompte'], 0, ',', ' ')
+                ),
+            ]
             : null,
     ]);
 });
