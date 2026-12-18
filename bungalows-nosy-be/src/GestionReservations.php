@@ -62,18 +62,12 @@ class GestionReservations
             $depart,
             $jour
         );
-        if ($pourcentageRemiseLongueDuree > 0) {
-            $pourcentageRemise = $pourcentageRemiseLongueDuree;
-            $typeRemise = 'Longue durée';
-        } elseif ($pourcentageRemiseFidelite > 0) {
-            $pourcentageRemise = $pourcentageRemiseFidelite;
-            $typeRemise = 'Fidélité';
-        } else {
-            $pourcentageRemise = 0;
-            $typeRemise = 'Aucune';
-        }
-        $montantRemise = intdiv($sousTotal * $pourcentageRemise + 50, 100);
-        $net = $sousTotal - $montantRemise;
+        $remise = $this->appliquerRemise(
+            $sousTotal,
+            $pourcentageRemiseLongueDuree,
+            $pourcentageRemiseFidelite
+        );
+        $typeRemise = ucfirst($remise['type']);
 
         return [
             'erreurs' => [],
@@ -83,18 +77,18 @@ class GestionReservations
                 ['Départ', $depart],
                 ['Nuits', count($nuits)],
                 ['Sous-total', $sousTotal],
-                ['Remise', $pourcentageRemise > 0 ? "{$typeRemise} ({$pourcentageRemise} %)" : $typeRemise],
-                ['Montant de la remise', $montantRemise],
-                ['Net', $net],
+                ['Remise', $remise['pourcentage'] > 0 ? "{$typeRemise} ({$remise['pourcentage']} %)" : $typeRemise],
+                ['Montant de la remise', $remise['montant']],
+                ['Net', $remise['net']],
             ],
             'detail' => $detail,
             'reservable' => true,
             'nuits' => count($nuits),
             'sous_total' => $sousTotal,
             'type_remise' => $typeRemise,
-            'pourcentage_remise' => $pourcentageRemise,
-            'remise' => $montantRemise,
-            'net' => $net,
+            'pourcentage_remise' => $remise['pourcentage'],
+            'remise' => $remise['montant'],
+            'net' => $remise['net'],
         ];
     }
 

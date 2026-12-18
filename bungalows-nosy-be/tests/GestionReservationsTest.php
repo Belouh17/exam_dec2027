@@ -112,3 +112,28 @@ verifier(
         && $devisHauteSaison['pourcentage_remise'] === 0,
     'R9 interdit la fidélité si une nuit est en haute saison'
 );
+
+$devisSansCumul = $gestion->devis([
+    'id_bungalow' => 2,
+    'email' => 'faly@exemple.mg',
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-15',
+], '2026-12-18');
+verifier(
+    $devisSansCumul['type_remise'] === 'Longue durée'
+        && $devisSansCumul['pourcentage_remise'] === 10
+        && $devisSansCumul['remise'] === 133200,
+    'R10 ne cumule pas les remises et retient la plus forte'
+);
+
+$db->exec('UPDATE bungalow SET prix_base = 25 WHERE id = 2');
+$devisArrondi = $gestion->devis([
+    'id_bungalow' => 2,
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-15',
+], '2026-12-18');
+verifier(
+    $devisArrondi['sous_total'] === 185
+        && $devisArrondi['remise'] === 19,
+    'R10 arrondit une remise de 18,5 Ar vers le haut'
+);
