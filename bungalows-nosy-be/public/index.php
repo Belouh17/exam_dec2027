@@ -85,7 +85,7 @@ function preparerDevis(PDO $db, array $demande, string $jour, bool $exigerIdenti
         $demande['arrivee'],
         $demande['depart']
     )) {
-        $erreurs[] = 'Bungalow indisponible pour ces dates.';
+        $erreurs[] = 'Refus : occupé';
     }
     if ($erreurs !== []) {
         return resultatAvecErreurs($erreurs);
