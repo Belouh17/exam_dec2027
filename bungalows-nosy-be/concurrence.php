@@ -129,15 +129,12 @@ try {
         }
         insererSansProtection($premiere, $demande);
 
-        try {
-            $gestionSeconde->reserver($demande, $demande['jour']);
-            throw new RuntimeException('La seconde connexion aurait dû attendre le verrou SQLite.');
-        } catch (PDOException $erreur) {
-            if (!in_array((int) ($erreur->errorInfo[1] ?? 0), [5, 6], true)) {
-                throw $erreur;
-            }
-            echo "La seconde demande est bloquée pendant la transaction de la première.\n";
+        $resultatBloque = $gestionSeconde->reserver($demande, $demande['jour']);
+        if ($resultatBloque['erreurs'] === []) {
+            throw new RuntimeException('La seconde connexion aurait dû être refusée par le verrou SQLite.');
         }
+        echo "La seconde demande est refusée pendant la transaction de la première : "
+            . implode('; ', $resultatBloque['erreurs']) . "\n";
 
         $premiere->exec('COMMIT');
         $transactionDemarree = false;

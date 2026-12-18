@@ -146,6 +146,17 @@ class GestionReservations
             $this->db->exec('COMMIT');
             $transactionDemarree = false;
             return $devis;
+        } catch (\PDOException $erreur) {
+            if ($transactionDemarree) {
+                $this->db->exec('ROLLBACK');
+                $transactionDemarree = false;
+            }
+            if (in_array((int) ($erreur->errorInfo[1] ?? 0), [5, 6], true)) {
+                return $this->resultat([
+                    'Une réservation concurrente est en cours. Veuillez réessayer.',
+                ]);
+            }
+            throw $erreur;
         } catch (\Throwable $erreur) {
             if ($transactionDemarree) {
                 $this->db->exec('ROLLBACK');
