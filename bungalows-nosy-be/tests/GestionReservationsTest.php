@@ -137,6 +137,25 @@ verifier(
     'R11 plafonne la taxe à sept nuits et l’ajoute après remise'
 );
 
+$devisAcompte30 = $gestion->devis([
+    'id_bungalow' => 2,
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-15',
+], '2026-12-18');
+verifier($devisAcompte30['acompte'] === 360000, 'R12 arrondit 30 % au millier supérieur');
+
+$devisAcompteComplet = $gestion->devis([
+    'id_bungalow' => 3,
+    'adultes' => 2,
+    'arrivee' => '2027-03-01',
+    'depart' => '2027-03-11',
+], '2027-02-26');
+verifier(
+    $devisAcompteComplet['net'] === 2340000
+        && $devisAcompteComplet['acompte'] === 2340000,
+    'R12 exige le net entier si l’arrivée est à moins de sept jours'
+);
+
 $db->exec('UPDATE bungalow SET prix_base = 25 WHERE id = 2');
 $devisArrondi = $gestion->devis([
     'id_bungalow' => 2,
@@ -147,4 +166,8 @@ verifier(
     $devisArrondi['sous_total'] === 185
         && $devisArrondi['remise'] === 19,
     'R10 arrondit une remise de 18,5 Ar vers le haut'
+);
+verifier(
+    $devisArrondi['acompte'] === $devisArrondi['net'],
+    'R12 plafonne l’acompte arrondi au net lorsque celui-ci est inférieur à 1 000 Ar'
 );
