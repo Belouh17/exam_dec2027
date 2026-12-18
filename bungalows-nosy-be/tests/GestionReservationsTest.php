@@ -75,3 +75,40 @@ verifier(
         && $devisTresLong['net'] === 3145000,
     'R8 applique 15 % à partir de quatorze nuits'
 );
+
+$devisFidelite8 = $gestion->devis([
+    'id_bungalow' => 2,
+    'email' => '  FALY@EXEMPLE.MG ',
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-13',
+], '2026-12-18');
+verifier(
+    $devisFidelite8['type_remise'] === 'Fidélité'
+        && $devisFidelite8['pourcentage_remise'] === 8
+        && $devisFidelite8['remise'] === 74880,
+    'R9 normalise le courriel et applique 8 % après cinq séjours terminés'
+);
+
+$devisFidelite5 = $gestion->devis([
+    'id_bungalow' => 2,
+    'email' => 'RAKOTO@EXEMPLE.MG',
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-13',
+], '2026-12-18');
+verifier(
+    $devisFidelite5['pourcentage_remise'] === 5
+        && $devisFidelite5['remise'] === 46800,
+    'R9 applique 5 % après deux séjours terminés'
+);
+
+$devisHauteSaison = $gestion->devis([
+    'id_bungalow' => 2,
+    'email' => 'faly@exemple.mg',
+    'arrivee' => '2027-07-13',
+    'depart' => '2027-07-18',
+], '2026-12-18');
+verifier(
+    $devisHauteSaison['type_remise'] === 'Aucune'
+        && $devisHauteSaison['pourcentage_remise'] === 0,
+    'R9 interdit la fidélité si une nuit est en haute saison'
+);

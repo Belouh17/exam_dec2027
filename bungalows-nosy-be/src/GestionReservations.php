@@ -55,10 +55,25 @@ class GestionReservations
             $sousTotal += $prix;
         }
 
-        $pourcentageRemise = $this->pourcentageRemiseLongueDuree(count($nuits));
+        $pourcentageRemiseLongueDuree = $this->pourcentageRemiseLongueDuree(count($nuits));
+        $pourcentageRemiseFidelite = $this->pourcentageRemiseFidelite(
+            (string) ($saisie['email'] ?? ''),
+            $arrivee,
+            $depart,
+            $jour
+        );
+        if ($pourcentageRemiseLongueDuree > 0) {
+            $pourcentageRemise = $pourcentageRemiseLongueDuree;
+            $typeRemise = 'Longue durée';
+        } elseif ($pourcentageRemiseFidelite > 0) {
+            $pourcentageRemise = $pourcentageRemiseFidelite;
+            $typeRemise = 'Fidélité';
+        } else {
+            $pourcentageRemise = 0;
+            $typeRemise = 'Aucune';
+        }
         $montantRemise = intdiv($sousTotal * $pourcentageRemise + 50, 100);
         $net = $sousTotal - $montantRemise;
-        $typeRemise = $pourcentageRemise > 0 ? 'Longue durée' : 'Aucune';
 
         return [
             'erreurs' => [],
