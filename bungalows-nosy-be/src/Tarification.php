@@ -34,7 +34,11 @@ final class Tarification
 
     public static function prixNuit(int $prixBase , string $nuit , int $coefficientSaison): int {
         $date = Dates::lire($nuit);
-        $semaine = (int) $date->format('N'); // 1 (lundi) à 7 (dimanche)
+        $jourSemaine = (int) $date->format('N'); // 1 (lundi) à 7 (dimanche)
+        $coefficientWeekend = in_array($jourSemaine, [5, 6] , true) ? 120 : 100; // samedi, dimanche
+
+        return intdiv($prixBase * $coefficientSaison * $coefficientWeekend + 5000, 10000);
+
     }
 
     public static function nuitsMinimum(string $arrivee, string $depart): int
