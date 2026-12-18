@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\GestionReservations;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -58,7 +59,8 @@ Flight::route('GET /', fn () => page());
 Flight::route('POST /devis', function (): void {
     $saisie = demande();
     $jour = jourDuFormulaire();
-    $resultat = GestionReservations::devis(Base::ouvrir(), $saisie, $jour);
+    $gestion = new GestionReservations(Base::ouvrir());
+    $resultat = $gestion->devis($saisie, $jour);
 
     page([
         'saisie' => $saisie,
@@ -71,24 +73,31 @@ Flight::route('POST /devis', function (): void {
 Flight::route('POST /reserver', function (): void {
     $saisie = demande();
     $jour = jourDuFormulaire();
-    $resultat = GestionReservations::reserver(Base::ouvrir(), $saisie, $jour);
+    $gestion = new GestionReservations(Base::ouvrir());
+    $resultat = $gestion->reserver($saisie, $jour);
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
         'resultat' => $resultat,
-        'message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée.'],
+        'message' => $resultat['erreurs'] === []
+            ? ['type' => 'ok', 'texte' => 'Réservation enregistrée.']
+            : null,
     ]);
 });
 
 //   POST /annuler/@id    annule une réservation
 Flight::route('POST /annuler/@id', function (int $id): void {
     $jour = jourDuFormulaire();
-    GestionReservations::annuler(Base::ouvrir(), $id, $jour);
+    $gestion = new GestionReservations(Base::ouvrir());
+    $resultat = $gestion->annuler($id, $jour);
 
     page([
         'jour' => $jour,
-        'message' => ['type' => 'ok', 'texte' => 'Réservation annulée.'],
+        'resultat' => $resultat,
+        'message' => $resultat['erreurs'] === []
+            ? ['type' => 'ok', 'texte' => 'Réservation annulée.']
+            : null,
     ]);
 });
 
