@@ -32,13 +32,21 @@ final class Tarification
         return 100;
     }
 
-    public static function prixNuit(int $prixBase , string $nuit , int $coefficientSaison): int {
+    public static function prixNuit(int $prixBase, string $nuit, int $coefficientSaison): int
+    {
         $date = Dates::lire($nuit);
-        $jourSemaine = (int) $date->format('N'); // 1 (lundi) à 7 (dimanche)
-        $coefficientWeekend = in_array($jourSemaine, [5, 6] , true) ? 120 : 100; // samedi, dimanche
+        if ($date === null) {
+            throw new \InvalidArgumentException('La nuit doit être une date valide au format AAAA-MM-JJ.');
+        }
+
+        if ($coefficientSaison !== self::coefficientSaison($nuit)) {
+            throw new \InvalidArgumentException('Le coefficient saison ne correspond pas à la date de la nuit.');
+        }
+
+        $jourSemaine = (int) $date->format('N');
+        $coefficientWeekend = in_array($jourSemaine, [5, 6], true) ? 120 : 100;
 
         return intdiv($prixBase * $coefficientSaison * $coefficientWeekend + 5000, 10000);
-
     }
 
     public static function nuitsMinimum(string $arrivee, string $depart): int
