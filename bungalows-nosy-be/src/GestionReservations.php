@@ -6,15 +6,38 @@ namespace Bungalows;
 
 use PDO;
 
-Class GestionReservations
+class GestionReservations
 {
-    public function __construct(private PDO $db)
-    {
-    }
+    public function __construct(private PDO $db) {}
 
     public function devis(array $saisie, string $jour): array
     {
+        $arrivee = (string) ($saisie['arrivee'] ?? '');
+        $depart = (string) ($saisie['depart'] ?? '');
+        $idBungalow = (int) ($saisie['id_bungalow'] ?? 0);
 
+        // Des dates valides sont nécessaires pour comparer les périodes (R2).
+        if (Dates::lire($arrivee) === null || Dates::lire($depart) === null || $depart <= $arrivee) {
+            return $this->resultat(['Les dates du séjour sont invalides.']);
+        }
+
+        $stmt = $this->db->prepare('SELECT id FROM bungalow WHERE id = :id');
+        $stmt->execute(['id' => $idBungalow]);
+
+        if ($stmt->fetchColumn() === false) {
+            return $this->resultat(['Le bungalow demandé n’existe pas.']);
+        }
+
+        if (!$this->estDisponible($idBungalow, $arrivee, $depart)) {
+            return $this->resultat(['Le bungalow n’est pas disponible pour ces dates.']);
+        }
+
+        return [
+            'erreurs' => [],
+            'lignes' => [['Disponibilité', 'Demande acceptable']],
+            'detail' => [],
+            'reservable' => true,
+        ];
     }
 
     public function reserver(array $saisie, string $jour): array
@@ -27,6 +50,62 @@ Class GestionReservations
 
     }
 
+    /** Construit un résultat de refus compatible avec la vue. */
+    private function resultat(array $erreurs): array
+    {
+        return [
+            'erreurs' => $erreurs,
+            'lignes' => [],
+            'detail' => [],
+            'reservable' => false,
+        ];
+    }
+
+    public function estDisponible(
+        int $idBungalow,
+        string $arrivee,
+        string $depart,
+        ?int $ignorerId = null
+    ): bool {
+        $exclusion = $ignorerId !== null ? ' AND id <> :ignorer_id' : '';
+
+        $sql = "
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM reservation
+                WHERE id_bungalow = :id_reservation
+                  AND statut = 'CONFIRMEE'
+                  AND arrivee < :depart_reservation
+                  AND depart > :arrivee_reservation
+                  $exclusion
+            )
+            +
+            (
+                SELECT COUNT(*)
+                FROM fermeture
+                WHERE id_bungalow = :id_fermeture
+                  AND debut < :depart_fermeture
+                  AND fin > :arrivee_fermeture
+            ) AS conflits
+    ";
+
+        $parametres = [
+            'id_reservation' => $idBungalow,
+            'depart_reservation' => $depart,
+            'arrivee_reservation' => $arrivee,
+            'id_fermeture' => $idBungalow,
+            'depart_fermeture' => $depart,
+            'arrivee_fermeture' => $arrivee,
+        ];
+
+        if ($ignorerId !== null) {
+            $parametres['ignorer_id'] = $ignorerId;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($parametres);
+
+        return (int) $stmt->fetchColumn() === 0;
+    }
 }
-
-
