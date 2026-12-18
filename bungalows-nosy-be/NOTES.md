@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | Validation R1, R3, R4 | Disponibilité R2 |
 | 2 | Saisons, week-end, séjour minimal R5 à R7 | Remises, taxe, acompte R8 à R12 |
-| 3 | | |
+| 3 | Annulation R13, R14 | Réservation sûre R9, R15 |
 
 ## Architecture choisie
 
@@ -25,7 +25,10 @@ Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 
 | Jours avant l'arrivée | Hors haute saison | Haute saison |
 |---|---|---|
-| | | |
+| 14+ ou 28+ en haute saison | 0 % | 0 % |
+| 7 à 13 ou 14 à 27 en haute saison | 30 % | 30 % |
+| 2 à 6 ou 4 à 13 en haute saison | 70 % | 70 % |
+| 0 à 1 ou 0 à 3 en haute saison, ou arrivée dépassée | 100 % | 100 % |
 
 ## Réponses aux questions
 
@@ -48,6 +51,22 @@ Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 4. La taxe est de 2 000 Ar par adulte et par nuit pour les sept premières nuits
    seulement. Dans l'exemple F, il y a deux adultes et 14 nuits : 2 × 2 000 × 7
    = 28 000 Ar. Les nuits 8 à 14 n'ajoutent pas de taxe.
+5. Le seuil 14 jours annoncé pour l'arrivée hors haute saison devient 28 jours
+   dans une arrivée en haute saison. À l'arrivée du 14 juillet, 13 jours avant
+   l'arrivée correspondent encore à la moyenne saison : le palier est 30 %.
+   À l'arrivée du 15 juillet, la nuit d'arrivée est en haute saison : 13 jours
+   avant se trouve dans le palier 70 %. R14 ne regarde que la nuit d'arrivée.
+6. Un DELETE supprimerait aussi l'historique client et les montants utiles au
+   suivi comptable : le net, la taxe, l'acompte versé, la pénalité, le
+   remboursement, les noms et les dates. L'annulation logique conserve cette
+   preuve tout en libérant le bungalow grâce au statut ANNULEE.
+7. Entre la vérification et l'insertion, le client A vérifie la disponibilité,
+   puis le client B fait la même vérification avant qu'A insère. Tous deux
+   peuvent ensuite insérer le même bungalow et la même période. `BEGIN IMMEDIATE`
+   prend le verrou d'écriture dès le début : le second client attend ou reçoit
+   un refus tant que la transaction A n'est pas terminée. A vérifie puis insère
+   dans sa transaction, puis A rend le verrou avec COMMIT ; B peut ensuite
+   vérifier l'absence de place et refuser.
 
 ## Bogue le plus instructif
 
