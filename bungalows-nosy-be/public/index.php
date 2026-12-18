@@ -70,7 +70,7 @@ Flight::route('POST /devis', function () {
     }
 
     // Simuler le calcul du devis
-    $prix_nuit = (float) $bungalow['prix'];
+    $prix_nuit = (int) $bungalow['prix_base'];
     $date_arrivee = new DateTime($demande['arrivee']);
     $date_depart = new DateTime($demande['depart']);
     $nb_nuits = $date_depart->diff($date_arrivee)->days;
