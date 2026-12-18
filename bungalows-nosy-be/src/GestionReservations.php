@@ -16,27 +16,58 @@ class GestionReservations
         $depart = (string) ($saisie['depart'] ?? '');
         $idBungalow = (int) ($saisie['id_bungalow'] ?? 0);
 
-        // Des dates valides sont nécessaires pour comparer les périodes (R2).
-        if (Dates::lire($arrivee) === null || Dates::lire($depart) === null || $depart <= $arrivee) {
+        if (
+            Dates::lire($arrivee) === null
+            || Dates::lire($depart) === null
+            || Dates::lire($jour) === null
+            || $depart <= $arrivee
+        ) {
             return $this->resultat(['Les dates du séjour sont invalides.']);
         }
 
-        $stmt = $this->db->prepare('SELECT id FROM bungalow WHERE id = :id');
+        $stmt = $this->db->prepare('SELECT nom, prix_base FROM bungalow WHERE id = :id');
         $stmt->execute(['id' => $idBungalow]);
+        $bungalow = $stmt->fetch();
 
-        if ($stmt->fetchColumn() === false) {
+        if ($bungalow === false) {
             return $this->resultat(['Le bungalow demandé n’existe pas.']);
         }
 
+        $erreurs = [];
+        $nuits = Dates::nuits($arrivee, $depart);
+        $nuitsMinimum = Tarification::nuitsMinimum($arrivee, $depart);
+        if (count($nuits) < $nuitsMinimum) {
+            $erreurs[] = "Séjour trop court : minimum de {$nuitsMinimum} nuits pour ces dates.";
+        }
         if (!$this->estDisponible($idBungalow, $arrivee, $depart)) {
-            return $this->resultat(['Le bungalow n’est pas disponible pour ces dates.']);
+            $erreurs[] = 'Le bungalow n’est pas disponible pour ces dates.';
+        }
+        if ($erreurs !== []) {
+            return $this->resultat($erreurs);
+        }
+
+        $detail = [];
+        $sousTotal = 0;
+        foreach ($nuits as $nuit) {
+            $coefficientSaison = Tarification::coefficientSaison($nuit);
+            $prix = Tarification::prixNuit((int) $bungalow['prix_base'], $nuit, $coefficientSaison);
+            $detail[] = [$nuit, $prix];
+            $sousTotal += $prix;
         }
 
         return [
             'erreurs' => [],
-            'lignes' => [['Disponibilité', 'Demande acceptable']],
-            'detail' => [],
+            'lignes' => [
+                ['Bungalow', $bungalow['nom']],
+                ['Arrivée', $arrivee],
+                ['Départ', $depart],
+                ['Nuits', count($nuits)],
+                ['Sous-total', $sousTotal],
+            ],
+            'detail' => $detail,
             'reservable' => true,
+            'nuits' => count($nuits),
+            'sous_total' => $sousTotal,
         ];
     }
 
