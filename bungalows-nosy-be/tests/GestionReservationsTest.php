@@ -126,6 +126,17 @@ verifier(
     'R10 ne cumule pas les remises et retient la plus forte'
 );
 
+$devisTaxe = $gestion->devis([
+    'id_bungalow' => 3,
+    'adultes' => 2,
+    'arrivee' => '2027-03-01',
+    'depart' => '2027-03-15',
+], '2026-12-18');
+verifier(
+    $devisTaxe['taxe'] === 28000 && $devisTaxe['total'] === 3173000,
+    'R11 plafonne la taxe à sept nuits et l’ajoute après remise'
+);
+
 $db->exec('UPDATE bungalow SET prix_base = 25 WHERE id = 2');
 $devisArrondi = $gestion->devis([
     'id_bungalow' => 2,

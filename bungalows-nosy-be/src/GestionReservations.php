@@ -68,6 +68,9 @@ class GestionReservations
             $pourcentageRemiseFidelite
         );
         $typeRemise = ucfirst($remise['type']);
+        $nombreAdultes = (int) ($saisie['adultes'] ?? 0);
+        $taxe = 2000 * $nombreAdultes * min(count($nuits), 7);
+        $total = $remise['net'] + $taxe;
 
         return [
             'erreurs' => [],
@@ -80,6 +83,8 @@ class GestionReservations
                 ['Remise', $remise['pourcentage'] > 0 ? "{$typeRemise} ({$remise['pourcentage']} %)" : $typeRemise],
                 ['Montant de la remise', $remise['montant']],
                 ['Net', $remise['net']],
+                ['Taxe de séjour', $taxe],
+                ['Total', $total],
             ],
             'detail' => $detail,
             'reservable' => true,
@@ -89,6 +94,8 @@ class GestionReservations
             'pourcentage_remise' => $remise['pourcentage'],
             'remise' => $remise['montant'],
             'net' => $remise['net'],
+            'taxe' => $taxe,
+            'total' => $total,
         ];
     }
 
