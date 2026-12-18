@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Bungalows;
 
+use PDO;
+
 final class Tarification
 {
     public static function coefficientSaison(string $nuit): int
@@ -69,5 +71,72 @@ final class Tarification
         }
 
         return $hauteSaison ? 3 : 1;
+    }
+
+    public static function calculerDevis(PDO $db, array $demande, string $jour, int $prixBase): array
+    {
+        $nuits = Dates::nuits($demande['arrivee'], $demande['depart']);
+        $nbNuits = count($nuits);
+        $detail = [];
+        $sousTotal = 0;
+        $hauteSaison = false;
+
+        foreach ($nuits as $nuit) {
+            $coefficientSaison = self::coefficientSaison($nuit);
+            $prix = self::prixNuit($prixBase, $nuit, $coefficientSaison);
+            $detail[] = [$nuit, $prix];
+            $sousTotal += $prix;
+            $hauteSaison = $hauteSaison || $coefficientSaison === 150;
+        }
+
+        $pourcentageLongueDuree = $nbNuits >= 14 ? 15 : ($nbNuits >= 7 ? 10 : 0);
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) FROM reservation
+             WHERE statut = 'CONFIRMEE'
+               AND depart <= :jour
+               AND LOWER(TRIM(email)) = :email"
+        );
+        $stmt->execute([
+            'jour' => $jour,
+            'email' => strtolower(trim($demande['email'])),
+        ]);
+        $sejoursTermines = (int) $stmt->fetchColumn();
+        $pourcentageFidelite = 0;
+        if (!$hauteSaison) {
+            $pourcentageFidelite = $sejoursTermines >= 5 ? 8 : ($sejoursTermines >= 2 ? 5 : 0);
+        }
+
+        if ($pourcentageLongueDuree >= $pourcentageFidelite && $pourcentageLongueDuree > 0) {
+            $pourcentageRemise = $pourcentageLongueDuree;
+            $typeRemise = 'Longue durée';
+        } elseif ($pourcentageFidelite > 0) {
+            $pourcentageRemise = $pourcentageFidelite;
+            $typeRemise = 'Fidélité';
+        } else {
+            $pourcentageRemise = 0;
+            $typeRemise = 'Aucune';
+        }
+
+        $remise = intdiv($sousTotal * $pourcentageRemise + 50, 100);
+        $net = $sousTotal - $remise;
+        $taxe = 2000 * $demande['adultes'] * min($nbNuits, 7);
+        $total = $net + $taxe;
+        $joursAvantArrivee = Dates::ecartJours($jour, $demande['arrivee']);
+        $acompte = $joursAvantArrivee < 7
+            ? $net
+            : min($net, intdiv($net * 30 + 99999, 100000) * 1000);
+
+        return [
+            'nuits' => $nbNuits,
+            'sous_total' => $sousTotal,
+            'type_remise' => $typeRemise,
+            'pourcentage_remise' => $pourcentageRemise,
+            'remise' => $remise,
+            'net' => $net,
+            'taxe' => $taxe,
+            'total' => $total,
+            'acompte' => $acompte,
+            'detail' => $detail,
+        ];
     }
 }

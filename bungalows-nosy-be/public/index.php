@@ -54,6 +54,75 @@ function jourDuFormulaire(): string
     return $jour !== '' ? $jour : date('Y-m-d');
 }
 
+function resultatAvecErreurs(array $erreurs): array
+{
+    return [
+        'erreurs' => $erreurs,
+        'lignes' => [],
+        'detail' => [],
+        'reservable' => false,
+    ];
+}
+
+function preparerDevis(PDO $db, array $demande, string $jour, bool $exigerIdentite = false): array
+{
+    $erreurs = ValidationDemande::verifier($demande, $jour, $db);
+    if ($erreurs !== []) {
+        return resultatAvecErreurs($erreurs);
+    }
+    if ($exigerIdentite && ($demande['nom_client'] === '' || $demande['email'] === '')) {
+        return resultatAvecErreurs(['Veuillez remplir le nom et le courriel du client.']);
+    }
+
+    $nbNuits = Dates::ecartJours($demande['arrivee'], $demande['depart']);
+    $nuitsMinimum = Tarification::nuitsMinimum($demande['arrivee'], $demande['depart']);
+    if ($nbNuits < $nuitsMinimum) {
+        $erreurs[] = "Séjour trop court : minimum de {$nuitsMinimum} nuits pour ces dates.";
+    }
+    if (!ValidationDemande::estDisponible(
+        $db,
+        $demande['id_bungalow'],
+        $demande['arrivee'],
+        $demande['depart']
+    )) {
+        $erreurs[] = 'Bungalow indisponible pour ces dates.';
+    }
+    if ($erreurs !== []) {
+        return resultatAvecErreurs($erreurs);
+    }
+
+    $stmt = $db->prepare('SELECT nom, prix_base FROM bungalow WHERE id = :id');
+    $stmt->execute(['id' => $demande['id_bungalow']]);
+    $bungalow = $stmt->fetch();
+    if ($bungalow === false) {
+        return resultatAvecErreurs(['Bungalow introuvable']);
+    }
+
+    $devis = Tarification::calculerDevis($db, $demande, $jour, (int) $bungalow['prix_base']);
+
+    return [
+        'erreurs' => [],
+        'lignes' => [
+            ['Bungalow', $bungalow['nom']],
+            ['Arrivée', $demande['arrivee']],
+            ['Départ', $demande['depart']],
+            ['Nuits', (string) $devis['nuits']],
+            ['Sous-total', $devis['sous_total']],
+            ['Remise', "{$devis['type_remise']} ({$devis['pourcentage_remise']} %)"],
+            ['Montant de la remise', $devis['remise']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour', $devis['taxe']],
+            ['Total', $devis['total']],
+            ['Acompte', $devis['acompte']],
+        ],
+        'detail' => $devis['detail'],
+        'reservable' => true,
+        'net' => $devis['net'],
+        'taxe' => $devis['taxe'],
+        'acompte' => $devis['acompte'],
+    ];
+}
+
 Flight::route('GET /', fn () => page());
 
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
@@ -65,96 +134,67 @@ Flight::route('POST /devis', function () {
     $demande = demande();
     $jour = jourDuFormulaire();
     $db = Base::ouvrir();
-
-    $erreurs = ValidationDemande::verifier($demande, $jour, $db);
-    if ($erreurs !== []) {
-        page([
-            'saisie' => $demande,
-            'jour' => $jour,
-            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => []],
-        ]);
-        return;
-    }
-
-    $nuits = Dates::ecartJours($demande['arrivee'], $demande['depart']);
-    $nuitsMinimum = Tarification::nuitsMinimum($demande['arrivee'], $demande['depart']);
-    if ($nuits < $nuitsMinimum) {
-        page([
-            'saisie' => $demande,
-            'jour' => $jour,
-            'resultat' => [
-                'erreurs' => ["Séjour trop court : minimum de {$nuitsMinimum} nuits pour ces dates."],
-                'lignes' => [],
-                'detail' => [],
-            ],
-        ]);
-        return;
-    }
-
-    $stmt = $db->prepare('SELECT nom, prix_base FROM bungalow WHERE id = :id');
-    $stmt->execute(['id' => $demande['id_bungalow']]);
-    $bungalow = $stmt->fetch();
-
-    if (!$bungalow) {
-        page([
-            'saisie' => $demande,
-            'jour' => $jour,
-            'resultat' => [
-                'erreurs' => ['Bungalow introuvable'],
-                'lignes' => [],
-                'detail' => [],
-            ],
-        ]);
-        return;
-    }
-
-    $detail = [];
-    $sousTotal = 0;
-    foreach (Dates::nuits($demande['arrivee'], $demande['depart']) as $nuit) {
-        $coefficientSaison = Tarification::coefficientSaison($nuit);
-        $prixNuit = Tarification::prixNuit((int) $bungalow['prix_base'], $nuit, $coefficientSaison);
-        $detail[] = [$nuit, $prixNuit];
-        $sousTotal += $prixNuit;
-    }
+    $resultat = preparerDevis($db, $demande, $jour);
 
     page([
         'saisie' => $demande,
         'jour' => $jour,
-        'resultat' => [
-            'erreurs' => [],
-            'lignes' => [
-                ['Bungalow', $bungalow['nom']],
-                ['Arrivée', $demande['arrivee']],
-                ['Départ', $demande['depart']],
-                ['Nuits', (string) $nuits],
-                ['Sous-total', $sousTotal],
-            ],
-            'detail' => $detail,
-        ],
+        'resultat' => $resultat,
     ]);
 });
 
 Flight::route('POST /reserver', function () {
     $demande = demande();
-    if (empty($demande['nom_client']) || empty($demande['email'])) {
-        page(['message' => ['type' => 'erreur', 'texte' => 'Veuillez remplir tous les champs obligatoires.']]);
-        return;
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $resultat = preparerDevis($db, $demande, $jour, true);
+
+        if ($resultat['erreurs'] !== []) {
+            $db->exec('ROLLBACK');
+            page(['saisie' => $demande, 'jour' => $jour, 'resultat' => $resultat]);
+            return;
+        }
+
+        $stmt = $db->prepare(
+            'INSERT INTO reservation
+                (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants,
+                 net, taxe, verse, cree_le)
+             VALUES
+                (:id_bungalow, :nom_client, :email, :arrivee, :depart, :adultes, :enfants,
+                 :net, :taxe, :verse, :cree_le)'
+        );
+        $stmt->execute([
+            'id_bungalow' => $demande['id_bungalow'],
+            'nom_client' => $demande['nom_client'],
+            'email' => $demande['email'],
+            'arrivee' => $demande['arrivee'],
+            'depart' => $demande['depart'],
+            'adultes' => $demande['adultes'],
+            'enfants' => $demande['enfants'],
+            'net' => $resultat['net'],
+            'taxe' => $resultat['taxe'],
+            'verse' => $resultat['acompte'],
+            'cree_le' => $jour,
+        ]);
+        $idReservation = (int) $db->lastInsertId();
+        $db->exec('COMMIT');
+    } catch (Throwable $erreur) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $erreur;
     }
 
-    // Enregistrer la réservation
-    $db = Base::ouvrir();
-    $stmt = $db->prepare('INSERT INTO reservation (id_bungalow, nom_client, email, arrivee, depart, adultes, enfants) VALUES (:id_bungalow, :nom_client, :email, :arrivee, :depart, :adultes, :enfants)');
-    $stmt->execute([
-        'id_bungalow' => (int)$demande['id_bungalow'],
-        'nom_client' => (string)$demande['nom_client'],
-        'email' => (string)$demande['email'],
-        'arrivee' => (string)$demande['arrivee'],
-        'depart' => (string)$demande['depart'],
-        'adultes' => (int)$demande['adultes'],
-        'enfants' => (int)$demande['enfants'],
+    page([
+        'jour' => $jour,
+        'message' => [
+            'type' => 'ok',
+            'texte' => "Réservation n° {$idReservation} enregistrée. Acompte versé : {$resultat['acompte']} Ar.",
+        ],
     ]);
-
-    page(['message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée.']]);
 });
 
 Flight::route('POST /annuler/@id', function ($id) {

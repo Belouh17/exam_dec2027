@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Bungalows;
 
+use PDO;
+
 final class ValidationDemande
 {
-    public static function verifier(array $demande, string $jour, object $db): array
+    public static function verifier(array $demande, string $jour, PDO $db): array
     {
         $erreurs = [];
 
@@ -66,5 +68,46 @@ final class ValidationDemande
         }
 
         return $erreurs;
+    }
+
+    public static function estDisponible(
+        PDO $db,
+        int $idBungalow,
+        string $arrivee,
+        string $depart,
+        ?int $ignorerReservationId = null
+    ): bool {
+        $exclusion = $ignorerReservationId === null ? '' : ' AND id <> :ignorer_id';
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) FROM (
+                SELECT id
+                FROM reservation
+                WHERE id_bungalow = :id_reservation
+                  AND statut = 'CONFIRMEE'
+                  AND arrivee < :depart_reservation
+                  AND depart > :arrivee_reservation
+                  {$exclusion}
+                UNION ALL
+                SELECT id
+                FROM fermeture
+                WHERE id_bungalow = :id_fermeture
+                  AND debut < :depart_fermeture
+                  AND fin > :arrivee_fermeture
+            ) AS conflits"
+        );
+        $parametres = [
+            'id_reservation' => $idBungalow,
+            'depart_reservation' => $depart,
+            'arrivee_reservation' => $arrivee,
+            'id_fermeture' => $idBungalow,
+            'depart_fermeture' => $depart,
+            'arrivee_fermeture' => $arrivee,
+        ];
+        if ($ignorerReservationId !== null) {
+            $parametres['ignorer_id'] = $ignorerReservationId;
+        }
+        $stmt->execute($parametres);
+
+        return (int) $stmt->fetchColumn() === 0;
     }
 }
