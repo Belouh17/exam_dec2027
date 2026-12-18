@@ -144,6 +144,17 @@ $devisAcompte30 = $gestion->devis([
 ], '2026-12-18');
 verifier($devisAcompte30['acompte'] === 360000, 'R12 arrondit 30 % au millier supérieur');
 
+$devisExactementSeptJours = $gestion->devis([
+    'id_bungalow' => 2,
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-15',
+], '2027-02-01');
+verifier(
+    $devisExactementSeptJours['acompte'] === 360000
+        && $devisExactementSeptJours['acompte'] < $devisExactementSeptJours['net'],
+    'R12 applique 30 % lorsque l’arrivée est exactement dans sept jours'
+);
+
 $devisAcompteComplet = $gestion->devis([
     'id_bungalow' => 3,
     'adultes' => 2,
@@ -203,3 +214,33 @@ verifier(
         && (int) $db->query('SELECT COUNT(*) FROM reservation WHERE id_bungalow = 1 AND arrivee = "2027-04-10"')->fetchColumn() === 1,
     'R15 refuse une seconde réservation du même séjour'
 );
+
+$db->exec(
+    "CREATE TRIGGER refuser_reservation_test
+     BEFORE INSERT ON reservation
+     WHEN NEW.email = 'rollback@exemple.mg'
+     BEGIN
+         SELECT RAISE(ABORT, 'échec simulé de l’insertion');
+     END"
+);
+$saisieEchec = $saisieReservation;
+$saisieEchec['email'] = 'rollback@exemple.mg';
+$saisieEchec['arrivee'] = '2027-04-20';
+$saisieEchec['depart'] = '2027-04-23';
+$echecInsertionObserve = false;
+try {
+    $gestion->reserver($saisieEchec, '2026-12-18');
+} catch (PDOException) {
+    $echecInsertionObserve = true;
+}
+$db->exec('DROP TRIGGER refuser_reservation_test');
+verifier(
+    $echecInsertionObserve
+        && (int) $db->query(
+            "SELECT COUNT(*) FROM reservation
+             WHERE id_bungalow = 1 AND arrivee = '2027-04-20'"
+        )->fetchColumn() === 0,
+    'R15 annule la transaction si l’insertion échoue'
+);
+$apresEchec = $gestion->reserver($saisieEchec, '2026-12-18');
+verifier($apresEchec['erreurs'] === [], 'R15 permet une nouvelle transaction après le rollback');
