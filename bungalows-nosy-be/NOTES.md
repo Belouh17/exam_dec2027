@@ -13,22 +13,44 @@
 
 ## Architecture choisie
 
-Classes créées dans `src/` et rôle de chacune (une ligne par classe).
+| Classe / fichier | Rôle |
+|---|---|
+| `Base` (`src/Base.php`) | Ouvre la connexion SQLite et prépare la base de l'application. |
+| `Dates` (`src/Dates.php`) | Valide et manipule les dates, calcule les écarts et énumère les nuits. |
+| `ValidationDemande` (`src/ValidationDemande.php`) | Vérifie R1, R3 et R4 ; détecte les chevauchements de réservations confirmées et les fermetures (R2). |
+| `Tarification` (`src/Tarification.php`) | Calcule les coefficients saison/week-end et le minimum de nuits (R5-R7), puis remises, taxe et acompte (R8-R12). |
+| `Annulation` (`src/Annulation.php`) | Calcule la pénalité et le remboursement selon le délai et la saison d'arrivée (R13-R14). |
+| `public/index.php` | Orchestre les routes `/devis`, `/reserver` et `/annuler/@id` ; la réservation est contrôlée et insérée dans une transaction `BEGIN IMMEDIATE`. |
+| `concurrence.php` | Compare deux connexions SQLite avec et sans verrou sur des bases temporaires isolées. |
 
 ## Cas limites repérés (au moins 5)
 
 | N° | Exigence | Cas limite | Décision prise | Comment vérifié |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | R1 | Date impossible, par exemple `2027-02-30`. | Refus avant le calcul du devis. | Envoi POST `/devis` avec cette date ; le résultat contient `Refus : date invalide`. |
+| 2 | R2 | Un séjour se termine le jour où le suivant commence : Ylang du 14 au 16 janvier, puis du 16 au 18 janvier. | Accepté : aucune nuit n'est commune. | Vérification avec les séjours de démonstration et contrôle des bornes strictes `<` / `>`. |
+| 3 | R2 | Vanille pendant la fermeture du 1er au 8 mars 2027, puis arrivée le 8 mars. | Du 2 au 5 mars est refusé ; du 8 au 10 mars est accepté. | POST `/devis` pour les deux périodes : refus `Refus : occupé` pendant la fermeture et devis affiché à la réouverture. |
+| 4 | R3 | Ylang (2 places), 1 adulte et 3 enfants : l'arrondi supérieur donne 3 places. | Refus ; 1 adulte et 2 enfants utilisent exactement 2 places et sont acceptés. | Vérification des cas de capacité avec `intdiv(enfants + 1, 2)`. |
+| 5 | R4 | Séjour de 30 nuits puis de 31 nuits. | 30 nuits est la limite acceptée ; 31 nuits est refusé. | Cas limites de durée exécutés sur `ValidationDemande::verifier()`. |
+| 6 | R7 | Séjour du 24 au 27 décembre (3 nuits) et séjour du 20 au 23 décembre. | Le premier est refusé (minimum 5 nuits) ; le second ne touche pas la période spéciale et respecte son minimum. | Tests ciblés sur les nuits incluses, avec le départ exclu. |
+| 7 | R14 | Annulation 13 jours avant une arrivée le 14 juillet, puis le 15 juillet. | 30 % pour le 14 juillet ; 70 % pour le 15, car seule la saison de la nuit d'arrivée détermine les seuils. | Tests ciblés des seuils haute saison 28/14/4 jours. |
+| 8 | R15 | Deux connexions vérifient puis insèrent la même période, avec puis sans verrou. | Sans verrou, deux insertions passent ; avec `BEGIN IMMEDIATE`, la seconde ne peut pas obtenir le verrou d'écriture. | `php concurrence.php` : deux réservations dans le scénario A ; refus de la seconde dans le scénario B. La démonstration utilise des bases temporaires. |
 
 ## Table de décision de l'annulation
 
+Le délai est le nombre de jours calendaires avant l'arrivée. La haute saison
+est déterminée par la nuit d'arrivée.
+
 | Jours avant l'arrivée | Hors haute saison | Haute saison |
 |---|---|---|
-| 14+ ou 28+ en haute saison | 0 % | 0 % |
-| 7 à 13 ou 14 à 27 en haute saison | 30 % | 30 % |
-| 2 à 6 ou 4 à 13 en haute saison | 70 % | 70 % |
-| 0 à 1 ou 0 à 3 en haute saison, ou arrivée dépassée | 100 % | 100 % |
+| 14 jours ou plus | 0 % | — |
+| 28 jours ou plus | — | 0 % |
+| 7 à 13 jours | 30 % | — |
+| 14 à 27 jours | — | 30 % |
+| 2 à 6 jours | 70 % | — |
+| 4 à 13 jours | — | 70 % |
+| 0 à 1 jour ou arrivée dépassée | 100 % | — |
+| 0 à 3 jours ou arrivée dépassée | — | 100 % |
 
 ## Réponses aux questions
 
@@ -63,11 +85,26 @@ Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 7. Entre la vérification et l'insertion, le client A vérifie la disponibilité,
    puis le client B fait la même vérification avant qu'A insère. Tous deux
    peuvent ensuite insérer le même bungalow et la même période. `BEGIN IMMEDIATE`
-   prend le verrou d'écriture dès le début : le second client attend ou reçoit
-   un refus tant que la transaction A n'est pas terminée. A vérifie puis insère
-   dans sa transaction, puis A rend le verrou avec COMMIT ; B peut ensuite
-   vérifier l'absence de place et refuser.
+   prend le verrou d'écriture dès le début : B ne peut pas effectuer en parallèle
+   sa vérification et son insertion pendant que A détient le verrou. B doit
+   obtenir une nouvelle transaction et revérifier la disponibilité après le
+   `COMMIT` de A. Le script `concurrence.php` illustre le risque sans verrou et
+   le refus d'obtenir le verrou dans le second scénario ; il utilise une base
+   temporaire, et non la base de l'application.
 
 ## Bogue le plus instructif
 
-Cinq lignes : le symptôme, la cause, la correction.
+1. **Symptôme :** la soumission de `POST /devis` provoquait une erreur HTTP 500.
+2. **Cause :** la route cherchait la colonne `prix`, absente de la table `bungalow`.
+3. **Vérification :** le schéma SQLite déclare le tarif sous le nom `prix_base`.
+4. **Correction :** la requête récupère `prix_base` et transmet ce montant au calcul du devis.
+5. **Résultat / leçon :** un POST valide retourne un devis ; vérifier les noms de colonnes du schéma évite les erreurs SQL à l'exécution.
+
+## État de cette livraison documentaire
+
+Les journaux individuels sont des brouillons basés sur l'historique local. Les
+commits visibles portent l'auteur Git `Belouh17` ; ils ne prouvent pas à eux
+seuls quel étudiant a réalisé chaque tâche. Chaque personne doit confirmer ses
+entrées, compléter les relectures et son bilan IA, vérifier les étiquettes
+poussées et cocher ses déclarations seulement après vérification. Les captures
+d'écran de devis, refus, réservation et annulation restent à fournir.

@@ -3,8 +3,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/vendor/autoload.php';
 
-use Bungalows\Base;
-
 final class Demande
 {
     public static function conflit(PDO $db, int $idBungalow, string $arrivee, string $depart): bool
@@ -46,66 +44,118 @@ final class Demande
     }
 }
 
-$base = __DIR__ . '/data/bungalows.sqlite';
-if (file_exists($base)) {
-    unlink($base);
+function ouvrirConnexion(string $chemin): PDO
+{
+    $db = new PDO('sqlite:' . $chemin);
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $db->setAttribute(PDO::ATTR_TIMEOUT, 1);
+    $db->exec('PRAGMA foreign_keys = ON');
+    return $db;
 }
 
-$departArrivee = '2027-04-10';
-$depart = '2027-04-13';
+function creerBaseTemporaire(): string
+{
+    $chemin = tempnam(sys_get_temp_dir(), 'bungalows-concurrence-');
+    if ($chemin === false) {
+        throw new RuntimeException('Impossible de créer la base temporaire.');
+    }
 
-echo "A) Sans verrou\n";
-$premiere = Base::ouvrir();
-$seconde = Base::ouvrir();
-
-$estLibrePremiere = !Demande::conflit($premiere, 1, $departArrivee, $depart);
-$estLibreSeconde = !Demande::conflit($seconde, 1, $departArrivee, $depart);
-$idPremiere = $estLibrePremiere
-    ? Demande::inserer($premiere, 1, $departArrivee, $depart)
-    : 0;
-$idSeconde = $estLibreSeconde
-    ? Demande::inserer($seconde, 1, $departArrivee, $depart)
-    : 0;
-
-echo "Premier client réserve : " . ($idPremiere > 0 ? "réservation {$idPremiere}" : 'refus') . "\n";
-echo "Second client réserve : " . ($idSeconde > 0 ? "réservation {$idSeconde}" : 'refus') . "\n";
-
-echo "\nB) Avec BEGIN IMMEDIATE\n";
-unlink($base);
-$premiere = Base::ouvrir();
-$seconde = Base::ouvrir();
-$premiere->setAttribute(PDO::ATTR_TIMEOUT, 1);
-$seconde->setAttribute(PDO::ATTR_TIMEOUT, 1);
-
-$premiere->exec('BEGIN IMMEDIATE');
-try {
-    if (Demande::conflit($premiere, 1, '2027-05-10', '2027-05-13')) {
-        echo "Premier client refusé : bungalow occupé\n";
-        $premiere->exec('ROLLBACK');
-    } else {
-        $idPremiere = Demande::inserer($premiere, 1, '2027-05-10', '2027-05-13');
-        echo "Premier client réservé : réservation {$idPremiere}\n";
-
-        try {
-            $seconde->exec('BEGIN IMMEDIATE');
-            if (Demande::conflit($seconde, 1, '2027-05-10', '2027-05-13')) {
-                echo "Second client refusé : bungalow occupé\n";
-            } else {
-                $idSeconde = Demande::inserer($seconde, 1, '2027-05-10', '2027-05-13');
-                echo "Second client réservé : réservation {$idSeconde}\n";
-            }
-            $seconde->exec('ROLLBACK');
-        } catch (Throwable $erreur) {
-            echo "Second client refusé : verrou SQLite actif\n";
+    try {
+        $db = ouvrirConnexion($chemin);
+        $schema = file_get_contents(__DIR__ . '/schema.sql');
+        $seed = file_get_contents(__DIR__ . '/seed.sql');
+        if ($schema === false || $seed === false) {
+            throw new RuntimeException('Impossible de lire schema.sql ou seed.sql.');
         }
+        $db->exec($schema);
+        $db->exec($seed);
+        unset($db);
+    } catch (Throwable $erreur) {
+        unset($db);
+        if (file_exists($chemin) && !unlink($chemin)) {
+            throw new RuntimeException('Impossible de supprimer la base temporaire.', 0, $erreur);
+        }
+        throw $erreur;
     }
 
-    if ($premiere->inTransaction()) {
-        $premiere->exec('COMMIT');
+    return $chemin;
+}
+
+function supprimerBaseTemporaire(string $chemin): void
+{
+    if (file_exists($chemin) && !unlink($chemin)) {
+        throw new RuntimeException("Impossible de supprimer la base temporaire {$chemin}.");
     }
-} catch (Throwable $erreur) {
-    if ($premiere->inTransaction()) {
-        $premiere->exec('ROLLBACK');
+}
+
+$arrivee = '2027-04-10';
+$depart = '2027-04-13';
+$base = creerBaseTemporaire();
+
+try {
+    echo "A) Sans verrou\n";
+    $premiere = ouvrirConnexion($base);
+    $seconde = ouvrirConnexion($base);
+
+    $estLibrePremiere = !Demande::conflit($premiere, 1, $arrivee, $depart);
+    $estLibreSeconde = !Demande::conflit($seconde, 1, $arrivee, $depart);
+    $idPremiere = $estLibrePremiere ? Demande::inserer($premiere, 1, $arrivee, $depart) : 0;
+    $idSeconde = $estLibreSeconde ? Demande::inserer($seconde, 1, $arrivee, $depart) : 0;
+
+    echo 'Premier client : ' . ($idPremiere > 0 ? "réservation {$idPremiere}" : 'refus') . "\n";
+    echo 'Second client : ' . ($idSeconde > 0 ? "réservation {$idSeconde}" : 'refus') . "\n";
+
+    unset($premiere, $seconde);
+} finally {
+    supprimerBaseTemporaire($base);
+}
+
+$base = creerBaseTemporaire();
+try {
+    echo "\nB) Avec BEGIN IMMEDIATE\n";
+    $premiere = ouvrirConnexion($base);
+    $seconde = ouvrirConnexion($base);
+
+    $premiere->exec('BEGIN IMMEDIATE');
+    try {
+        if (Demande::conflit($premiere, 1, '2027-05-10', '2027-05-13')) {
+            echo "Premier client refusé : bungalow occupé\n";
+            $premiere->exec('ROLLBACK');
+        } else {
+            $idPremiere = Demande::inserer($premiere, 1, '2027-05-10', '2027-05-13');
+            echo "Premier client réservé : réservation {$idPremiere}\n";
+
+            try {
+                $seconde->exec('BEGIN IMMEDIATE');
+                if (Demande::conflit($seconde, 1, '2027-05-10', '2027-05-13')) {
+                    echo "Second client refusé : bungalow occupé\n";
+                } else {
+                    $idSeconde = Demande::inserer($seconde, 1, '2027-05-10', '2027-05-13');
+                    echo "Second client réservé : réservation {$idSeconde}\n";
+                }
+                $seconde->exec('ROLLBACK');
+            } catch (PDOException $erreur) {
+                if ($seconde->inTransaction()) {
+                    $seconde->rollBack();
+                }
+                if (!in_array((int) ($erreur->errorInfo[1] ?? 0), [5, 6], true)) {
+                    throw $erreur;
+                }
+                echo "Second client refusé : verrou SQLite actif\n";
+            }
+        }
+
+        if ($premiere->inTransaction()) {
+            $premiere->exec('COMMIT');
+        }
+    } catch (Throwable $erreur) {
+        if ($premiere->inTransaction()) {
+            $premiere->rollBack();
+        }
+        throw $erreur;
+    } finally {
+        unset($premiere, $seconde);
     }
-    throw $erreur;
+} finally {
+    supprimerBaseTemporaire($base);
 }
