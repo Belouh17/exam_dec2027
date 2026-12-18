@@ -61,7 +61,6 @@ class GestionReservations
         ];
     }
 
-    /** Retourne uniquement le pourcentage de remise de durée défini par R8. */
     private function pourcentageRemiseLongueDuree(int $nuits): int
     {
         if ($nuits >= 14) {
@@ -69,6 +68,44 @@ class GestionReservations
         }
 
         return $nuits >= 7 ? 10 : 0;
+    }
+
+    private function pourcentageRemiseFidelite(
+        string $email,
+        string $arrivee,
+        string $depart,
+        string $jour
+    ): int {
+        foreach (Dates::nuits($arrivee, $depart) as $nuit) {
+            $moisJour = substr($nuit, 5);
+            $hauteSaison = ($moisJour >= '07-15' && $moisJour <= '09-15')
+                || $moisJour >= '12-15'
+                || $moisJour <= '01-05';
+
+            if ($hauteSaison) {
+                return 0;
+            }
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*)
+             FROM reservation
+             WHERE LOWER(TRIM(email)) = :email
+               AND statut = 'CONFIRMEE'
+               AND depart <= :jour"
+        );
+        $stmt->execute([
+            'email' => strtolower(trim($email)),
+            'jour' => $jour,
+        ]);
+
+        $sejoursTermines = (int) $stmt->fetchColumn();
+
+        if ($sejoursTermines >= 5) {
+            return 8;
+        }
+
+        return $sejoursTermines >= 2 ? 5 : 0;
     }
 
     public function estDisponible(
