@@ -5,6 +5,9 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Dates;
+use Bungalows\Tarification;
+use Bungalows\ValidationDemande;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -59,42 +62,75 @@ Flight::route('GET /', fn () => page());
 
 Flight::route('POST /devis', function () {
     $demande = demande();
+    $jour = jourDuFormulaire();
     $db = Base::ouvrir();
-    $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = :id');
+
+    $erreurs = ValidationDemande::verifier($demande, $jour, $db);
+    if ($erreurs !== []) {
+        page([
+            'saisie' => $demande,
+            'jour' => $jour,
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => []],
+        ]);
+        return;
+    }
+
+    $nuits = Dates::ecartJours($demande['arrivee'], $demande['depart']);
+    $nuitsMinimum = Tarification::nuitsMinimum($demande['arrivee'], $demande['depart']);
+    if ($nuits < $nuitsMinimum) {
+        page([
+            'saisie' => $demande,
+            'jour' => $jour,
+            'resultat' => [
+                'erreurs' => ["Séjour trop court : minimum de {$nuitsMinimum} nuits pour ces dates."],
+                'lignes' => [],
+                'detail' => [],
+            ],
+        ]);
+        return;
+    }
+
+    $stmt = $db->prepare('SELECT nom, prix_base FROM bungalow WHERE id = :id');
     $stmt->execute(['id' => $demande['id_bungalow']]);
     $bungalow = $stmt->fetch();
 
     if (!$bungalow) {
-        page(['message' => ['type' => 'erreur', 'texte' => 'Bungalow non trouvé.']]);
+        page([
+            'saisie' => $demande,
+            'jour' => $jour,
+            'resultat' => [
+                'erreurs' => ['Bungalow introuvable'],
+                'lignes' => [],
+                'detail' => [],
+            ],
+        ]);
         return;
     }
 
-    // Simuler le calcul du devis
-    $prix_nuit = (int) $bungalow['prix_base'];
-    $date_arrivee = new DateTime($demande['arrivee']);
-    $date_depart = new DateTime($demande['depart']);
-    $nb_nuits = $date_depart->diff($date_arrivee)->days;
-
-    if ($nb_nuits <= 0) {
-        page(['message' => ['type' => 'erreur', 'texte' => 'La date de départ doit être après la date d\'arrivée.']]);
-        return;
+    $detail = [];
+    $sousTotal = 0;
+    foreach (Dates::nuits($demande['arrivee'], $demande['depart']) as $nuit) {
+        $coefficientSaison = Tarification::coefficientSaison($nuit);
+        $prixNuit = Tarification::prixNuit((int) $bungalow['prix_base'], $nuit, $coefficientSaison);
+        $detail[] = [$nuit, $prixNuit];
+        $sousTotal += $prixNuit;
     }
 
-    $total = $prix_nuit * $nb_nuits;
-
-    page(['resultat' => [
-        'erreurs' => [],
-        'lignes' => [
-            ['Bungalow', $bungalow['nom']],
-            ['Arrivée', $demande['arrivee']],
-            ['Départ', $demande['depart']],
-            ['Nuits', (string) $nb_nuits],
-            ['Prix par nuit', (string) $prix_nuit],
-            ['Total', (string) $total],
+    page([
+        'saisie' => $demande,
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [
+                ['Bungalow', $bungalow['nom']],
+                ['Arrivée', $demande['arrivee']],
+                ['Départ', $demande['depart']],
+                ['Nuits', (string) $nuits],
+                ['Sous-total', $sousTotal],
+            ],
+            'detail' => $detail,
         ],
-        'detail' => [],
-        'reservable' => true,
-    ]]);
+    ]);
 });
 
 Flight::route('POST /reserver', function () {
