@@ -31,6 +31,18 @@ final class ValidationDemande
         }
 
         // R3 — capacité
+        $adultes = $demande['adultes'];
+        $enfants = $demande['enfants'];
+        $stmt = $db->prepare('SELECT capacite FROM bungalow WHERE id = :id');
+        $stmt->execute(['id' => $demande['id_bungalow']]);
+        $capacite = $stmt->fetchColumn();
+
+        if ($capacite === false) {
+            $erreurs[] = "Bungalow introuvable";
+        } elseif ($adultes + intdiv($enfants + 1, 2) > (int) $capacite) {
+            $erreurs[] = "La capacité du bungalow est dépassée";
+        }
+
         // R4 — durée et adulte
 
         return $erreurs;
