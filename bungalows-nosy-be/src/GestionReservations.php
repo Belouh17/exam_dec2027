@@ -42,12 +42,12 @@ class GestionReservations
 
     public function reserver(array $saisie, string $jour): array
     {
-
+        return $this->resultat(['La réservation n’est pas encore implémentée.']);
     }
 
     public function annuler(int $id, string $jour): array
     {
-
+        return $this->resultat(['L’annulation n’est pas encore implémentée.']);
     }
 
     /** Construit un résultat de refus compatible avec la vue. */
@@ -59,6 +59,16 @@ class GestionReservations
             'detail' => [],
             'reservable' => false,
         ];
+    }
+
+    /** Retourne uniquement le pourcentage de remise de durée défini par R8. */
+    private function pourcentageRemiseLongueDuree(int $nuits): int
+    {
+        if ($nuits >= 14) {
+            return 15;
+        }
+
+        return $nuits >= 7 ? 10 : 0;
     }
 
     public function estDisponible(
