@@ -108,6 +108,34 @@ class GestionReservations
         return $sejoursTermines >= 2 ? 5 : 0;
     }
 
+    /** Applique les règles de cumul et d’arrondi des remises définies par R10. */
+    private function appliquerRemise(
+        int $sousTotal,
+        int $remiseDuree,
+        int $remiseFidelite
+    ): array {
+        if ($remiseDuree >= $remiseFidelite && $remiseDuree > 0) {
+            $pourcentage = $remiseDuree;
+            $type = 'longue durée';
+        } elseif ($remiseFidelite > 0) {
+            $pourcentage = $remiseFidelite;
+            $type = 'fidélité';
+        } else {
+            $pourcentage = 0;
+            $type = 'aucune';
+        }
+
+        // Arrondi à l’ariary le plus proche, avec les demi-ariary vers le haut.
+        $montant = intdiv($sousTotal * $pourcentage + 50, 100);
+
+        return [
+            'type' => $type,
+            'pourcentage' => $pourcentage,
+            'montant' => $montant,
+            'net' => $sousTotal - $montant,
+        ];
+    }
+
     public function estDisponible(
         int $idBungalow,
         string $arrivee,
