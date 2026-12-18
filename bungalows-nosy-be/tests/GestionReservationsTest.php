@@ -51,3 +51,27 @@ $devis = $gestion->devis([
     'depart' => '2027-02-07',
 ], '2026-12-18');
 verifier($devis['reservable'] && $devis['sous_total'] === 612000, 'Devis affiche le sous-total calculé nuit par nuit');
+
+$devisLong = $gestion->devis([
+    'id_bungalow' => 2,
+    'arrivee' => '2027-02-08',
+    'depart' => '2027-02-15',
+], '2026-12-18');
+verifier(
+    $devisLong['pourcentage_remise'] === 10
+        && $devisLong['remise'] === 133200
+        && $devisLong['net'] === 1198800,
+    'R8 applique 10 % à partir de sept nuits'
+);
+
+$devisTresLong = $gestion->devis([
+    'id_bungalow' => 3,
+    'arrivee' => '2027-03-01',
+    'depart' => '2027-03-15',
+], '2026-12-18');
+verifier(
+    $devisTresLong['pourcentage_remise'] === 15
+        && $devisTresLong['remise'] === 555000
+        && $devisTresLong['net'] === 3145000,
+    'R8 applique 15 % à partir de quatorze nuits'
+);

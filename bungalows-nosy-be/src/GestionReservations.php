@@ -55,6 +55,11 @@ class GestionReservations
             $sousTotal += $prix;
         }
 
+        $pourcentageRemise = $this->pourcentageRemiseLongueDuree(count($nuits));
+        $montantRemise = intdiv($sousTotal * $pourcentageRemise + 50, 100);
+        $net = $sousTotal - $montantRemise;
+        $typeRemise = $pourcentageRemise > 0 ? 'Longue durée' : 'Aucune';
+
         return [
             'erreurs' => [],
             'lignes' => [
@@ -63,11 +68,18 @@ class GestionReservations
                 ['Départ', $depart],
                 ['Nuits', count($nuits)],
                 ['Sous-total', $sousTotal],
+                ['Remise', $pourcentageRemise > 0 ? "{$typeRemise} ({$pourcentageRemise} %)" : $typeRemise],
+                ['Montant de la remise', $montantRemise],
+                ['Net', $net],
             ],
             'detail' => $detail,
             'reservable' => true,
             'nuits' => count($nuits),
             'sous_total' => $sousTotal,
+            'type_remise' => $typeRemise,
+            'pourcentage_remise' => $pourcentageRemise,
+            'remise' => $montantRemise,
+            'net' => $net,
         ];
     }
 
