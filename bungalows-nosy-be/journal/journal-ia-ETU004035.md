@@ -8,7 +8,8 @@
 
 | N° | Heure | Outil et modèle | Demande (résumé en une phrase) | Réponse : gardée, modifiée ou rejetée | Vos modifications | Vérification faite (jeu d'essai, relecture) | Hash du commit |
 |---|---|---|---|---|---|---|---|
-| 1 | 10h50 | Assistant X, modèle Y | Différence entre `BEGIN` et `BEGIN IMMEDIATE` en SQLite | Gardée (explication) | Aucune, réécrit à ma façon dans `NOTES.md` | Essai à la main avec deux connexions | `4e1f9a2` |
+| 1 | 12h00 | Assistant Google | Role d'utilisation de `declare(strict_types=1);` dans un classe | Gardée (explication) | Aucune,  | | `4e1f9a2` |
+| 2 | 13h | Assistant Google| Role d'utilisation de DateImmutable | **Gardée** | Code à base de nombres à virgule : réécrit en entiers | Vanille vendredi 5 février : 216 000 Ar | `18f7a5d` |
 | 2 | 12h30 | Assistant X, modèle Y | Écrire tout le calcul du devis | **Rejetée** | Code à base de nombres à virgule : réécrit en entiers | Vanille vendredi 5 février : 216 000 Ar | `18f7a5d` |
 | 3 | 13h40 | Assistant X, modèle Y | Cas de test pour la remise de fidélité | Modifiée | Un cas donnait 5 % en haute saison, contraire à R9 : supprimé | Exemples C, D, D2, E de l'énoncé | `3b5a8f1` |
 
