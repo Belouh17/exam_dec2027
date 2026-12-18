@@ -1,4 +1,4 @@
-# Journal de bord individuel (exemple rempli)
+# Journal de bord individuel
 
 **Nom et prénom :** ANDRIAMALALA Antsa Manoina
 **Numéro étudiant :** ETU004035
@@ -8,24 +8,31 @@
 
 | N° | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
 |---|---|---|---|---|---|---|
-| 1 | 18/12 11h33 |   | Configuration des journals | `8f7fb1b` |  | 
-| 1 | 18/12 10h45 | 1 | Condition de chevauchement entre deux périodes (R2) | `4e1f9a2` | Tableau à la main : 4 cas sur 4 | Dessin de deux segments fait sur papier avant de coder |
-| 2 | 18/12 11h05 | 1 | Requête SQL de disponibilité, réservations confirmées | `b73c0d8` | Ylang 13 → 15 janvier : refus | Réservation annulée encore bloquante, filtre sur le statut ajouté |
-| 3 | 18/12 11h55 | 1 | Fermetures dans la disponibilité | `7d8e3f4` | Vanille 8 → 10 mars : accepté | Bornes identiques à celles des réservations |
-| 4 | 18/12 13h30 | 2 | Séjour minimal (R7) | `d4c2e76` | 24 → 27 décembre 2027 : refus | La boucle sur les nuits ne s'arrête pas à la première nuit de haute saison |
-| 5 | 18/12 14h10 | 2 | Remises, non-cumul, fidélité (R8 à R10) | `3b5a8f1` | Exemples C, D, D2, E | Fidélité absente en haute saison, testée sur E |
-| 6 | 18/12 14h40 | 2 | Taxe et acompte (R11, R12) | `f6e07c3` | Exemples G et H | Acompte arrondi au millier supérieur |
+| 1 | 18/12/2026 15h21 | 1 | R2 : disponibilité, chevauchements et fermetures. | `c571365` | Séjours adjacents, chevauchement, fermeture et réouverture. | Commit Manoina. |
+| 2 | 18/12/2026 16h28 | 2 | Prérequis intégré depuis `dev` : calcul tarifaire R5-R7. | `e28927c` | Bornes de saison, vendredi, arrondi et minimum de nuits. | Dépendance nécessaire au calcul des remises et du sous-total. |
+| 3 | 18/12/2026 15h36 / 16h28 | 2 | R8 : remise longue durée. | `ed61ea8`, `86deca9` | 7 nuits : 10 % ; 14 nuits : 15 %. | Logique puis intégration au devis. |
+| 4 | 18/12/2026 15h46 / 16h29 | 2 | R9 : remise de fidélité et exclusion en haute saison. | `e29794c`, `2213190` | 2 et 5 séjours terminés ; courriel normalisé ; nuit haute saison. | Logique puis intégration au devis. |
+| 5 | 18/12/2026 15h51 / 16h30 | 2 | R10 : non-cumul et arrondi de la remise. | `6c1ede9`, `084f1eb` | Remise longue durée prioritaire ; 18,5 Ar arrondis à 19 Ar. | Logique puis intégration au devis. |
+| 6 | 18/12/2026 16h30 | 2 | R11 : taxe par adulte, plafonnée à sept nuits. | `c263aee` | 14 nuits, 2 adultes : 28 000 Ar. | La taxe s'ajoute après la remise. |
+| 7 | 18/12/2026 16h31 / 16h39 | 2 | R12 : acompte sur le net, arrondi et échéance de sept jours. | `134292d`, `54c60a2` | Arrivée dans moins de 7 jours : net entier ; exactement 7 jours : 30 % ; petit net plafonné. | 30 % arrondis au millier supérieur sinon. |
+| 8 | 18/12/2026 16h33–16h39 | 3 | R15 : réservation recalculée et enregistrée dans `BEGIN IMMEDIATE`. | `b2a048e`, `3dbae4e`, `54c60a2` | Doublon refusé ; concurrence reproduite sur base temporaire ; exception d'insertion suivie d'un rollback. | Logique transactionnelle, refus clair si verrou occupé et tests de rollback. |
 
 ## Relectures croisées
 
+À compléter après relecture effective du code de la personne A.
+
 | Niveau | Hash relu | Remarque faite à l'autre | Suite donnée (hash) |
 |---|---|---|---|
-| 1 | `91d2e6c` | Le contrôle de date mélange lecture et règle métier : séparer | `2a6b9c0` |
+| 1 | À compléter | À compléter | À compléter |
+| 2 | À compléter | À compléter | À compléter |
+| 3 | À compléter | À compléter | À compléter |
 
 ## Étiquettes de fin de niveau posées par moi
 
+À compléter après vérification des étiquettes réellement créées et poussées.
+
 | Niveau | Étiquette Git | Hash |
 |---|---|---|
-| 1 | | |
-| 2 | `niveau-2` | `f6e07c3` |
-| 3 | | |
+| 1 | À compléter | À compléter |
+| 2 | À compléter | À compléter |
+| 3 | À compléter | À compléter |

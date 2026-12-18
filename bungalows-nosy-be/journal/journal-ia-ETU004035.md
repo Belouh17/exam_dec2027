@@ -1,25 +1,26 @@
-# Journal d'usage de l'IA individuel (exemple rempli)
+# Journal d'usage de l'IA individuel
 
 **Nom et prénom :** ANDRIAMALALA Antsa Manoina
 **Numéro étudiant :** ETU004035
 **Binôme avec :** RAKOTONIRINA Tokiniaina Fabrice (ETU003991)
 
+> Ce brouillon décrit la session de réalisation des tâches R2, R8-R12 et R15.
+> Ajoutez les usages antérieurs qui ont influencé le projet et complétez le
+> bilan personnel avant de cocher les déclarations.
+
 ## Journal
 
 | N° | Heure | Outil et modèle | Demande (résumé en une phrase) | Réponse : gardée, modifiée ou rejetée | Vos modifications | Vérification faite (jeu d'essai, relecture) | Hash du commit |
 |---|---|---|---|---|---|---|---|
-| 1 | 12h00 | Assistant Google | Role d'utilisation de `declare(strict_types=1);` dans un classe | Gardée (explication) | Aucune,  | | `4e1f9a2` |
-| 2 | 13h | Assistant Google| Role d'utilisation de DateImmutable | **Gardée** | Code à base de nombres à virgule : réécrit en entiers | Vanille vendredi 5 février : 216 000 Ar | `18f7a5d` |
-| 2 | 12h30 | Assistant X, modèle Y | Écrire tout le calcul du devis | **Rejetée** | Code à base de nombres à virgule : réécrit en entiers | Vanille vendredi 5 février : 216 000 Ar | `18f7a5d` |
-| 3 | 13h40 | Assistant X, modèle Y | Cas de test pour la remise de fidélité | Modifiée | Un cas donnait 5 % en haute saison, contraire à R9 : supprimé | Exemples C, D, D2, E de l'énoncé | `3b5a8f1` |
+| 1 | 18/12/2026, 16h24–16h39 | Copilot SDK dans VS Code, modèle non communiqué | Terminer les tâches B R2, R8-R12 et R15 avec un commit par tâche, en intégrant d'abord la dépendance tarifaire de `dev`. | Implémentation gardée après tests ; le choix d'intégration a été précisé avant les changements. | L'étudiant a choisi l'intégration depuis `dev` ; autres modifications manuelles éventuelles à préciser. | `php tests/GestionReservationsTest.php`, `php concurrence.php`, et `php -l` sur les fichiers PHP modifiés. | `c571365`, `ed61ea8`, `e29794c`, `6c1ede9`, `e28927c`, `86deca9`, `2213190`, `084f1eb`, `c263aee`, `134292d`, `b2a048e`, `3dbae4e`, `54c60a2` |
 
-## Bilan personnel
+## Bilan personnel (trois à cinq lignes)
 
-1. L'IA a écrit le devis avec des nombres à virgule. Le résultat donnait 215 999,99 au lieu de 216 000 sur une nuit de week-end.
-2. J'ai compris pourquoi la transaction doit commencer avant la vérification de disponibilité.
-3. R10 : les remises ne se cumulent pas, la plus forte gagne, la longue durée l'emporte à égalité.
+1. Un cas où l'IA s'est trompée, et comment vous l'avez repéré : **à rédiger par l'étudiant**.
+2. Une chose comprise grâce à elle : **à rédiger par l'étudiant**.
+3. Une règle (R1 à R15) que vous savez maintenant expliquer sans elle : **à rédiger par l'étudiant**.
 
 ## Déclaration
 
-- [x] Ce journal est complet : tous les usages de l'IA qui ont influencé mon travail y figurent.
-- [x] Je peux expliquer l'ensemble du code livré.
+- [ ] Ce journal est complet : tous les usages de l'IA qui ont influencé mon travail y figurent.
+- [ ] Je peux expliquer l'ensemble du code livré.
